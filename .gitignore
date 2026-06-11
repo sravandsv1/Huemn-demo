@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.env
+.venv/
+env/
+venv/
+
+# Node
+node_modules/
+.next/
+dist/
+
+# Editor / OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# IDE
+.idea/
+
+# Deploy
+.env.local
+.env.*.local
+
+# Builds
+build/
+public/
+
+# Misc
+*.sqlite3
+*.db
+.encryption_key
+**/.encryption_key
+*.tsbuildinfo
+ai/backend/huemn.db
+ai/backend/huemn_ai.db
+ai/backend/uploads/
+_export/
+__export__/
+huemn0602.zip
+huemn14*
