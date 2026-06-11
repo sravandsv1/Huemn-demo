@@ -13,9 +13,7 @@ export default function ProductGrid() {
 
   useEffect(() => {
     const { checkAutoLogout } = useAuthStore.getState();
-    if (checkAutoLogout()) {
-      return;
-    }
+    if (checkAutoLogout()) return;
 
     if (isAuthenticated && token) {
       loadSubscribedTools();
@@ -28,7 +26,7 @@ export default function ProductGrid() {
     if (!token) return;
     try {
       const response = await getSubscribedTools(token);
-      if (response && response.success && response.tools) {
+      if (response?.success && response.tools) {
         setSubscribedTools(response.tools);
       }
     } catch (error) {
@@ -43,14 +41,15 @@ export default function ProductGrid() {
     [subscribedTools]
   );
 
-  // Show the full platform catalog when authenticated. Tools not included in the
-  // user's plan appear with a lock badge; launch still works but routes to pricing.
   const visibleTools = isAuthenticated ? HOME_PLATFORM_TOOLS : [];
 
   if (loading && isAuthenticated) {
     return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-0">
-        <div className="text-center text-white/60 py-8">Loading your tools...</div>
+      <div className="home-glass-panel rounded-2xl p-12 text-center">
+        <div className="inline-flex items-center gap-3 text-white/50 text-sm">
+          <span className="w-4 h-4 border-2 border-white/20 border-t-blue-400 rounded-full animate-spin" />
+          Initializing workspace modules…
+        </div>
       </div>
     );
   }
@@ -58,33 +57,33 @@ export default function ProductGrid() {
   return (
     <div className="max-w-6xl mx-auto">
       {!isAuthenticated && (
-        <div className="mb-8 px-4 sm:px-0">
-          <div className="relative overflow-hidden rounded-3xl bg-white/10 border border-white/20 p-8 text-center backdrop-blur-xl shadow-[0_0_50px_rgba(59,130,246,0.15)]">
-            <div className="absolute top-0 left-0 w-full h-full bg-[url('/grid.svg')] opacity-10" />
-            <div className="absolute -top-24 -right-24 w-64 h-64 bg-blue-500/30 rounded-full blur-[80px]" />
-            <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-purple-500/30 rounded-full blur-[80px]" />
-
-            <div className="relative z-10">
-              <h3 className="text-3xl font-bold text-white mb-3 tracking-tight drop-shadow-md">Unlock the Future of Work</h3>
-              <p className="text-blue-100 text-lg mb-8 max-w-2xl mx-auto font-light">
-                Access our complete suite of AI-powered tools. Automate workflows, enhance productivity, and scale your business with intelligent agents.
+        <div className="home-glass-panel rounded-2xl p-8 md:p-10 mb-8 relative overflow-hidden">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(59,130,246,0.12),_transparent_60%)] pointer-events-none" />
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-8">
+            <div className="max-w-lg">
+              <span className="home-section-label">Authentication Required</span>
+              <h3 className="mt-3 text-2xl font-bold text-white tracking-tight">Access the platform console</h3>
+              <p className="mt-2 text-white/55 text-sm leading-relaxed">
+                Sign in to launch agent builder, customer service, CRM, HR, and the full enterprise toolkit.
               </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <a href="/auth/login" className="px-8 py-3 bg-white text-black font-bold rounded-full hover:scale-105 transition-transform shadow-[0_0_20px_rgba(255,255,255,0.4)]">
-                  Login to Console
-                </a>
-                <a href="/pricing" className="px-8 py-3 border border-white/30 bg-white/10 text-white font-bold rounded-full hover:bg-white/20 transition-colors backdrop-blur-md">
-                  Start 14-Day Free Trial
-                </a>
-              </div>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3 shrink-0">
+              <a href="/auth/login" className="home-btn-primary px-7 py-3.5 rounded-full font-semibold text-sm text-center">
+                Sign In
+              </a>
+              <a href="/pricing" className="home-btn-secondary px-7 py-3.5 rounded-full font-semibold text-sm text-center">
+                View Plans
+              </a>
             </div>
           </div>
         </div>
       )}
+
       {isAuthenticated && subscriptionStatus === "trial" && trialDaysRemaining !== null && (
         <TrialStatusBanner trialDaysRemaining={trialDaysRemaining} />
       )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 px-4 sm:px-0">
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
         {visibleTools.map((tool) => {
           const isLocked =
             Boolean(tool.toolId) &&

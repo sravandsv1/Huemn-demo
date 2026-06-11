@@ -281,18 +281,18 @@ export default function ProductCard({
       >
         <div
           ref={ref}
-          className={`tile w-full max-w-sm mx-auto sm:max-w-none sm:w-full h-full min-h-[200px] text-left rounded-3xl border ${
+          className={`tile w-full max-w-sm mx-auto sm:max-w-none sm:w-full h-full min-h-[200px] text-left rounded-2xl border ${
             isLocked
-              ? "border-yellow-500/40 bg-yellow-500/5"
+              ? "border-amber-500/30 bg-amber-500/[0.04]"
               : subscriptionStatus === "trial" && toolTokens && toolTokens.tokens_remaining <= 0
-              ? "border-red-500/50 bg-red-500/5"
-              : "border-t-white/20 border-l-white/10 border-r-white/5 border-b-white/5 bg-gradient-to-br from-white/10 via-white/5 to-transparent hover:bg-white/10"
-          } tile-inner active:scale-95 transition-all duration-300 relative overflow-hidden backdrop-blur-3xl shadow-[0_8px_32px_0_rgba(0,0,0,0.36),inset_0_0_0_1px_rgba(255,255,255,0.1)] hover:shadow-[0_16px_48px_0_rgba(31,38,135,0.5),inset_0_0_0_1px_rgba(255,255,255,0.2)] p-6 sm:p-8 flex flex-col justify-between group`}
+              ? "border-red-500/40 bg-red-500/[0.04]"
+              : "home-glass-panel border-white/[0.08] hover:border-white/15"
+          } tile-inner active:scale-[0.98] transition-all duration-300 relative overflow-hidden p-6 sm:p-7 flex flex-col justify-between group`}
           aria-label={`Open ${title}`}
         >
-          <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
-          {/* Futuristic Background Glow */}
-          <div className="absolute top-0 right-0 w-40 h-40 bg-gradient-to-br from-blue-500/20 to-purple-500/20 blur-[60px] rounded-full -mr-10 -mt-10 pointer-events-none group-hover:opacity-100 opacity-60 transition-opacity" />
+          <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-blue-500/15 to-indigo-500/10 blur-[50px] rounded-full -mr-8 -mt-8 pointer-events-none opacity-60 group-hover:opacity-100 transition-opacity" />
           
           {isLocked && (
             <div className="absolute top-0 left-0 right-0 bg-yellow-500/20 border-b border-yellow-500/50 rounded-t-2xl sm:rounded-t-3xl px-3 py-2 z-10">
@@ -313,7 +313,7 @@ export default function ProductCard({
           
           <div className={`relative z-10 flex-1 ${(isLocked || (subscriptionStatus === "trial" && toolTokens && toolTokens.tokens_remaining <= 0 && !isSettings)) ? "pt-8" : ""}`}>
             <div className="flex items-start justify-between gap-4 mb-6">
-              <div className="p-3 bg-white/5 rounded-2xl border border-white/10 group-hover:scale-110 transition-transform duration-300 shadow-[0_0_15px_rgba(255,255,255,0.05)] group-hover:shadow-[0_0_20px_rgba(59,130,246,0.2)] group-hover:border-blue-500/30">
+              <div className="p-2.5 bg-white/[0.04] rounded-xl border border-white/[0.08] group-hover:border-blue-400/25 group-hover:shadow-[0_0_20px_rgba(59,130,246,0.15)] transition-all duration-500">
                 {IconForSlug(slug || title.toLowerCase())}
               </div>
               
@@ -332,8 +332,8 @@ export default function ProductCard({
               )}
             </div>
             
-            <h3 className="text-xl sm:text-2xl font-bold mb-3 bg-clip-text text-transparent bg-gradient-to-r from-white to-white/80 group-hover:from-white group-hover:to-blue-200 transition-all">{title}</h3>
-            <p className="text-white/60 text-sm leading-relaxed group-hover:text-white/80 transition-colors">{desc}</p>
+            <h3 className="text-lg sm:text-xl font-bold mb-2 text-white tracking-tight group-hover:text-blue-100 transition-colors">{title}</h3>
+            <p className="text-white/50 text-sm leading-relaxed group-hover:text-white/65 transition-colors line-clamp-3">{desc}</p>
           </div>
 
           <div className="relative z-10 mt-6 pt-4 border-t border-white/5 flex items-center justify-between group/cta">
