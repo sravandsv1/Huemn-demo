@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL;
+import { API_BASE } from "@/services/api";
 
 interface Contact {
   id: string;

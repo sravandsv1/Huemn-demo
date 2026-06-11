@@ -26,7 +26,7 @@ import EnhancedKnowledgeAI from "@/components/EnhancedKnowledgeAI";
 import ToolSwitcher from "@/components/ToolSwitcher";
 import ConnectorConfig from "@/components/ConnectorConfig";
 import ConnectorStatusDropdown from "@/components/ConnectorStatusDropdown";
-import { addAgentConversationMessage, getAgentConversation, getConnectorConfigs, startToolSession, getAgentTickets, getAgentTicketDetails } from "@/services/api";
+import { addAgentConversationMessage, getAgentConversation, getConnectorConfigs, startToolSession, getAgentTickets, getAgentTicketDetails, API_BASE } from "@/services/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -190,9 +190,9 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
       setTranscript((prev) => [...prev, optimistic]);
     }
     try {
-      const apiBase = process.env.NEXT_PUBLIC_API_URL as string;
+
       if (voiceMasking && ivrCallSid) {
-        const response = await fetch(`${apiBase}/api/ivr/calls/${ivrCallSid}/agent-say`, {
+        const response = await fetch(`${API_BASE}/api/ivr/calls/${ivrCallSid}/agent-say`, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${token}`,
@@ -264,8 +264,8 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
 
     const initDevice = async () => {
       try {
-        const apiBase = process.env.NEXT_PUBLIC_API_URL as string;
-        const response = await fetch(`${apiBase}/api/voice/token`, {
+  
+        const response = await fetch(`${API_BASE}/api/voice/token`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         
@@ -360,9 +360,8 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
   useEffect(() => {
     if (!sessionId || !activeCall) return;
 
-    const apiBase = process.env.NEXT_PUBLIC_API_URL as string;
-    const wsProtocol = apiBase.startsWith("https") ? "wss" : "ws";
-    const wsHost = apiBase.replace(/^https?:\/\//, "");
+    const wsProtocol = API_BASE.startsWith("https") ? "wss" : "ws";
+    const wsHost = API_BASE.replace(/^https?:\/\//, "");
     const wsUrl = `${wsProtocol}://${wsHost}/api/routing/ws/call/${sessionId}/transcript`;
     
     console.log("Connecting to transcript WS:", wsUrl);
@@ -406,8 +405,8 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
 
     const fetchQueuedCalls = async () => {
       try {
-        const apiBase = process.env.NEXT_PUBLIC_API_URL as string;
-        const res = await fetch(`${apiBase}/api/routing/queues/calls`, {
+  
+        const res = await fetch(`${API_BASE}/api/routing/queues/calls`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         if (res.ok) {
@@ -475,8 +474,8 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
 
   const acceptQueuedCall = async (call: QueuedCall) => {
       try {
-          const apiBase = process.env.NEXT_PUBLIC_API_URL as string;
-          const res = await fetch(`${apiBase}/api/routing/call/${call.session_id}/accept`, {
+    
+          const res = await fetch(`${API_BASE}/api/routing/call/${call.session_id}/accept`, {
               method: "POST",
               headers: {
                   Authorization: `Bearer ${token}`,
@@ -545,8 +544,8 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
       }
 
       try {
-          const apiBase = process.env.NEXT_PUBLIC_API_URL as string;
-          const res = await fetch(`${apiBase}/api/ivr/calls/${callSid}/return-to-bot`, {
+    
+          const res = await fetch(`${API_BASE}/api/ivr/calls/${callSid}/return-to-bot`, {
               method: "POST",
               headers: { 
                   Authorization: `Bearer ${token}`,

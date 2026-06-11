@@ -43,7 +43,7 @@ import ReactFlow, {
 import "reactflow/dist/style.css";
 import TrialBanner from "@/components/TrialBanner";
 import { useAuthStore } from "@/store/authStore";
-import { startToolSession, exportOrchestratorSession, importOrchestratorZip } from "@/services/api";
+import { startToolSession, exportOrchestratorSession, importOrchestratorZip, API_BASE } from "@/services/api";
 
 // --- Types ---
 interface ExecutionResult {
@@ -483,8 +483,7 @@ export default function AgentBuilderPage() {
     };
   }, [hoveringDivider, split]);
 
-  const API_BASE = process.env.NEXT_PUBLIC_API_URL as string;
-  const WS_BASE = API_BASE.replace(/^http/i, "ws");
+  const WS_BASE = (API_BASE || "http://localhost:8001").replace(/^http/i, "ws");
   const isGreeting = (t: string) => {
     const p = (t || "").trim().toLowerCase();
     if (!p) return false;

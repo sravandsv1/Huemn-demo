@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useAuthStore } from "@/store/authStore";
+import { API_BASE } from "@/services/api";
 
 interface Activity {
   id: number;
@@ -13,7 +14,6 @@ interface Activity {
 }
 
 export default function ActivityTimeline() {
-  const API_BASE = process.env.NEXT_PUBLIC_API_URL as string;
   const token = useAuthStore((s) => s.token);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [createOpen, setCreateOpen] = useState(false);

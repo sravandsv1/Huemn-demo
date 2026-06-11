@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
 import { createAgent, getAgentTemplates, getAgentTemplate } from "@/services/api";
@@ -10,7 +10,7 @@ import { HIL_PLATFORM, getHilAgentSettings } from "@/config/hilPlatform";
 
 const VALID_VERTICALS: GovVertical[] = ["ca", "lawyer", "police", "school"];
 
-export default function NewAgentPage() {
+function NewAgentContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { isAuthenticated, token } = useAuthStore();
@@ -424,5 +424,13 @@ export default function NewAgentPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function NewAgentPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen text-white p-6">Loading...</div>}>
+      <NewAgentContent />
+    </Suspense>
   );
 }

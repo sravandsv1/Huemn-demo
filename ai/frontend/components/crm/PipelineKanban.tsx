@@ -10,6 +10,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuthStore } from "@/store/authStore";
+import { API_BASE } from "@/services/api";
 import * as Recharts from "recharts";
 
 const { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } = Recharts as any;
@@ -165,7 +166,7 @@ export const PipelineKanban: React.FC<PipelineKanbanProps> = ({
   onStageChange,
   readOnly = false,
 }) => {
-  const API_BASE = process.env.NEXT_PUBLIC_API_URL;
+
   const token = useAuthStore((s) => s.token);
   const [stages, setStages] = useState<Stage[]>([
     { id: 'prospecting', name: '📌 Prospecting', order: 1 },
