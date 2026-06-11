@@ -1,5 +1,7 @@
 "use client";
 
+import { useState, useEffect } from "react";
+
 const PILLARS = [
   {
     id: "orchestration",
@@ -60,26 +62,33 @@ const PILLARS = [
 ];
 
 export default function HomeEnterprisePillars() {
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 py-20 md:py-28 relative z-20">
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8 mb-14">
-        <div className="max-w-2xl">
+        <div className={`max-w-2xl transition-all duration-700 ${isMounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
           <span className="home-section-label">Platform Architecture</span>
           <h2 className="mt-4 text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-white leading-[1.1]">
             Engineered for{" "}
             <span className="home-text-chrome">production-grade AI</span>
           </h2>
         </div>
-        <p className="text-white/50 text-sm md:text-base max-w-sm leading-relaxed font-light lg:text-right">
+        <p className={`text-white/50 text-sm md:text-base max-w-sm leading-relaxed font-light lg:text-right transition-all duration-700 delay-100 ${isMounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
           Four architectural commitments that separate enterprise infrastructure from experimental tooling.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-5">
-        {PILLARS.map((pillar) => (
+        {PILLARS.map((pillar, index) => (
           <article
             key={pillar.id}
-            className={`home-bento-card ${pillar.accent} ${pillar.span} group relative p-7 md:p-8 rounded-2xl overflow-hidden`}
+            className={`home-bento-card ${pillar.accent} ${pillar.span} group relative p-7 md:p-8 rounded-2xl overflow-hidden transition-all duration-500 ultra-smooth ${isMounted ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-6 scale-95'}`}
+            style={{ transitionDelay: `${index * 100}ms` }}
           >
             <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
             <div className="home-bento-shine" />
@@ -87,12 +96,12 @@ export default function HomeEnterprisePillars() {
             <div className="relative z-10 flex flex-col h-full">
               <div className="flex items-start justify-between mb-6">
                 <span className="text-[11px] font-mono tracking-[0.35em] text-blue-300/50">{pillar.tag}</span>
-                <div className="w-10 h-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-blue-200/90 group-hover:border-blue-400/30 group-hover:shadow-[0_0_28px_rgba(96,165,250,0.2)] transition-all duration-500">
+                <div className="w-10 h-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-blue-200/90 group-hover:border-blue-400/30 group-hover:shadow-[0_0_28px_rgba(96,165,250,0.2)] transition-all duration-150">
                   {pillar.icon}
                 </div>
               </div>
               <h3 className="text-xl md:text-2xl font-bold text-white mb-3 tracking-tight">{pillar.title}</h3>
-              <p className="text-sm text-white/55 leading-relaxed group-hover:text-white/70 transition-colors mt-auto">
+              <p className="text-sm text-white/55 leading-relaxed group-hover:text-white/70 transition-colors duration-150 mt-auto">
                 {pillar.description}
               </p>
             </div>

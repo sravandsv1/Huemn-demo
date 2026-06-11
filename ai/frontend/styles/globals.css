@@ -7,13 +7,18 @@ body {
   height: 100%;
   margin: 0;
   padding: 0;
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
-  color: #ffffff;
-  font-family: "Inter", system-ui, sans-serif;
+  color: #fff;
+  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, sans-serif;
   /* allow scrolling so pages can scroll naturally */
   overflow: auto;
+  text-rendering: optimizeLegibility;
 }
 
 /* Prevent scrolling on agent builder page */
@@ -52,15 +57,83 @@ body:has([data-agent-builder]) #__next > div {
 }
 
 ::-webkit-scrollbar {
-  width: 6px;
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.1);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.15));
+  border-radius: 9999px;
+  transition: background 0.3s ease;
 }
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.25));
+}
+
 main {
   min-height: calc(100vh - 80px);
+}
+
+/* Global ultra-smooth transitions for all interactive elements */
+*,
+*::before,
+*::after {
+  transition-timing-function: cubic-bezier(0.22, 0.9, 0.3, 1);
+  transition-duration: 0.15s;
+}
+
+/* Optimize animations for high refresh rates */
+@keyframes ultra-smooth-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.02);
+  }
+}
+
+.ultra-smooth {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+}
+
+/* Home Platform Orb Animations */
+@keyframes floatParticle {
+  0% { transform: translate(50%, 50%) translateY(0) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translate(50%, 50%) translateY(-100px) rotate(360deg); opacity: 0; }
+}
+
+@keyframes nodeFloat {
+  0%, 100% { transform: translate(-50%, -50%) translateY(0); }
+  50% { transform: translate(-50%, -50%) translateY(-3px); }
+}
+
+.home-orb-grid-spin {
+  animation: spin 60s linear infinite;
+}
+
+.home-orb-grid-spin-reverse {
+  animation: spinReverse 50s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes spinReverse {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
 }
 
 /* Glass panel layout for hero features */

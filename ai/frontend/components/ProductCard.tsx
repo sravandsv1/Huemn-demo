@@ -264,7 +264,7 @@ export default function ProductCard({
   }
 
   return (
-    <div className="scene group h-full cursor-pointer" onClick={handleClick}>
+    <div className="scene group h-full cursor-pointer ultra-smooth" onClick={handleClick}>
       <Tilt
         glareEnable={true}
         glareMaxOpacity={0.15}
@@ -275,7 +275,8 @@ export default function ProductCard({
         tiltMaxAngleY={5}
         perspective={1200}
         scale={1.02}
-        transitionEasing="cubic-bezier(.03,.98,.52,.99)"
+        transitionEasing="cubic-bezier(0.22, 0.9, 0.3, 1)"
+        transitionSpeed={150}
         tiltEnable={typeof window !== 'undefined' && window.innerWidth >= 768}
         className="h-full"
       >
@@ -287,12 +288,12 @@ export default function ProductCard({
               : subscriptionStatus === "trial" && toolTokens && toolTokens.tokens_remaining <= 0
               ? "border-red-500/40 bg-red-500/[0.04]"
               : "home-glass-panel border-white/[0.08] hover:border-white/15"
-          } tile-inner active:scale-[0.98] transition-all duration-300 relative overflow-hidden p-6 sm:p-7 flex flex-col justify-between group`}
+          } tile-inner active:scale-[0.98] transition-all duration-150 relative overflow-hidden p-6 sm:p-7 flex flex-col justify-between group ultra-smooth`}
           aria-label={`Open ${title}`}
         >
-          <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
-          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-blue-500/15 to-indigo-500/10 blur-[50px] rounded-full -mr-8 -mt-8 pointer-events-none opacity-60 group-hover:opacity-100 transition-opacity" />
+          <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-blue-500/15 to-indigo-500/10 blur-[50px] rounded-full -mr-8 -mt-8 pointer-events-none opacity-60 group-hover:opacity-100 transition-opacity duration-300" />
           
           {isLocked && (
             <div className="absolute top-0 left-0 right-0 bg-yellow-500/20 border-b border-yellow-500/50 rounded-t-2xl sm:rounded-t-3xl px-3 py-2 z-10">
@@ -313,13 +314,13 @@ export default function ProductCard({
           
           <div className={`relative z-10 flex-1 ${(isLocked || (subscriptionStatus === "trial" && toolTokens && toolTokens.tokens_remaining <= 0 && !isSettings)) ? "pt-8" : ""}`}>
             <div className="flex items-start justify-between gap-4 mb-6">
-              <div className="p-2.5 bg-white/[0.04] rounded-xl border border-white/[0.08] group-hover:border-blue-400/25 group-hover:shadow-[0_0_20px_rgba(59,130,246,0.15)] transition-all duration-500">
+              <div className="p-2.5 bg-white/[0.04] rounded-xl border border-white/[0.08] group-hover:border-blue-400/25 group-hover:shadow-[0_0_20px_rgba(59,130,246,0.15)] transition-all duration-150 ultra-smooth">
                 {IconForSlug(slug || title.toLowerCase())}
               </div>
               
               {/* Token Count Display - Compact vertical badge */}
               {subscriptionStatus === "trial" && toolTokens && !isSettings && (
-                <div className="bg-gradient-to-br from-blue-500/20 via-blue-500/15 to-purple-500/20 border border-blue-500/40 rounded-xl px-3 py-2 flex-shrink-0 shadow-lg backdrop-blur-md">
+                <div className="bg-gradient-to-br from-blue-500/20 via-blue-500/15 to-purple-500/20 border border-blue-500/40 rounded-xl px-3 py-2 flex-shrink-0 shadow-lg backdrop-blur-md ultra-smooth">
                   <div className="text-center">
                     <p className="text-blue-300 text-xs font-bold leading-none">
                       {toolTokens.tokens_remaining.toLocaleString()}
@@ -332,15 +333,15 @@ export default function ProductCard({
               )}
             </div>
             
-            <h3 className="text-lg sm:text-xl font-bold mb-2 text-white tracking-tight group-hover:text-blue-100 transition-colors">{title}</h3>
-            <p className="text-white/50 text-sm leading-relaxed group-hover:text-white/65 transition-colors line-clamp-3">{desc}</p>
+            <h3 className="text-lg sm:text-xl font-bold mb-2 text-white tracking-tight group-hover:text-blue-100 transition-colors duration-150">{title}</h3>
+            <p className="text-white/50 text-sm leading-relaxed group-hover:text-white/65 transition-colors duration-150 line-clamp-3">{desc}</p>
           </div>
 
           <div className="relative z-10 mt-6 pt-4 border-t border-white/5 flex items-center justify-between group/cta">
-            <span className="text-xs font-medium text-white/40 uppercase tracking-widest group-hover:text-blue-300 transition-colors">
+            <span className="text-xs font-medium text-white/40 uppercase tracking-widest group-hover:text-blue-300 transition-colors duration-150">
               {isLocked ? "View Plans" : "Launch Tool"}
             </span>
-            <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center group-hover/cta:bg-blue-500 group-hover/cta:text-white transition-all duration-300 group-hover/cta:scale-110 group-hover/cta:shadow-[0_0_15px_rgba(59,130,246,0.5)]">
+            <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center group-hover/cta:bg-blue-500 group-hover/cta:text-white transition-all duration-150 group-hover/cta:scale-110 group-hover/cta:shadow-[0_0_15px_rgba(59,130,246,0.5)] ultra-smooth">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
               </svg>

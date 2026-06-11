@@ -10,8 +10,10 @@ import { HOME_PLATFORM_TOOLS } from "@/config/platformCatalog";
 export default function ProductGrid() {
   const { isAuthenticated, token, subscribedTools, setSubscribedTools, subscriptionStatus, trialDaysRemaining } = useAuthStore();
   const [loading, setLoading] = useState(true);
+  const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
+    setIsMounted(true);
     const { checkAutoLogout } = useAuthStore.getState();
     if (checkAutoLogout()) return;
 
@@ -45,7 +47,7 @@ export default function ProductGrid() {
 
   if (loading && isAuthenticated) {
     return (
-      <div className="home-glass-panel rounded-2xl p-12 text-center">
+      <div className="home-glass-panel rounded-2xl p-12 text-center ultra-smooth">
         <div className="inline-flex items-center gap-3 text-white/50 text-sm">
           <span className="w-4 h-4 border-2 border-white/20 border-t-blue-400 rounded-full animate-spin" />
           Initializing workspace modules…
@@ -57,7 +59,7 @@ export default function ProductGrid() {
   return (
     <div className="max-w-6xl mx-auto">
       {!isAuthenticated && (
-        <div className="home-glass-panel rounded-2xl p-8 md:p-10 mb-8 relative overflow-hidden">
+        <div className={`home-glass-panel rounded-2xl p-8 md:p-10 mb-8 relative overflow-hidden transition-all duration-700 ultra-smooth ${isMounted ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}>
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(59,130,246,0.12),_transparent_60%)] pointer-events-none" />
           <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-8">
             <div className="max-w-lg">
@@ -68,10 +70,10 @@ export default function ProductGrid() {
               </p>
             </div>
             <div className="flex flex-col sm:flex-row gap-3 shrink-0">
-              <a href="/auth/login" className="home-btn-primary px-7 py-3.5 rounded-full font-semibold text-sm text-center">
+              <a href="/auth/login" className="home-btn-primary px-7 py-3.5 rounded-full font-semibold text-sm text-center ultra-smooth hover:scale-105 active:scale-95">
                 Sign In
               </a>
-              <a href="/pricing" className="home-btn-secondary px-7 py-3.5 rounded-full font-semibold text-sm text-center">
+              <a href="/pricing" className="home-btn-secondary px-7 py-3.5 rounded-full font-semibold text-sm text-center ultra-smooth hover:scale-105 active:scale-95">
                 View Plans
               </a>
             </div>
@@ -84,23 +86,28 @@ export default function ProductGrid() {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-        {visibleTools.map((tool) => {
+        {visibleTools.map((tool, index) => {
           const isLocked =
             Boolean(tool.toolId) &&
             subscribedToolNames.size > 0 &&
             !subscribedToolNames.has(tool.toolId!);
 
           return (
-            <ProductCard
+            <div
               key={tool.slug}
-              title={tool.title}
-              desc={tool.desc}
-              slug={tool.slug}
-              isSettings={tool.isSettings}
-              directPath={tool.directPath}
-              toolId={tool.toolId}
-              isLocked={isLocked}
-            />
+              style={{ transitionDelay: `${index * 100}ms` }}
+              className={`transition-all duration-500 ${isMounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}
+            >
+              <ProductCard
+                title={tool.title}
+                desc={tool.desc}
+                slug={tool.slug}
+                isSettings={tool.isSettings}
+                directPath={tool.directPath}
+                toolId={tool.toolId}
+                isLocked={isLocked}
+              />
+            </div>
           );
         })}
       </div>

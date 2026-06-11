@@ -1,10 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import HomePlatformOrb from "./home/HomePlatformOrb";
 
 export default function Hero() {
   const router = useRouter();
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   return (
     <section className="relative z-20 min-h-[88vh] flex items-center pt-28 md:pt-32 pb-16 overflow-hidden">
@@ -12,8 +18,14 @@ export default function Hero() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 w-full">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-          <div className="lg:col-span-6 text-center lg:text-left">
-            <div className="home-hero-badge inline-flex items-center gap-2.5 px-4 py-2 rounded-full mb-8">
+          <div
+            className={`lg:col-span-6 text-center lg:text-left transition-all duration-700 ${
+              isMounted
+                ? "opacity-100 translate-y-0"
+                : "opacity-0 translate-y-8"
+            }`}
+          >
+            <div className="home-hero-badge inline-flex items-center gap-2.5 px-4 py-2 rounded-full mb-8 ultra-smooth">
               <span className="home-status-dot" />
               <span className="text-[10px] uppercase tracking-[0.26em] text-white/55 font-medium">
                 Enterprise AI Operating System
@@ -47,21 +59,27 @@ export default function Hero() {
             <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
               <button
                 onClick={() => router.push("/demo-request")}
-                className="home-btn-primary px-9 py-4 rounded-full font-semibold text-sm tracking-wide"
+                className="home-btn-primary px-9 py-4 rounded-full font-semibold text-sm tracking-wide ultra-smooth hover:scale-105 active:scale-95"
               >
                 Request Enterprise Demo
               </button>
               <button
                 onClick={() => router.push("/auth/login")}
-                className="home-btn-secondary px-9 py-4 rounded-full font-semibold text-sm tracking-wide"
+                className="home-btn-secondary px-9 py-4 rounded-full font-semibold text-sm tracking-wide ultra-smooth hover:scale-105 active:scale-95"
               >
                 Launch Console
               </button>
             </div>
           </div>
 
-          <div className="lg:col-span-6 relative">
-            <div className="home-hologram-frame rounded-[2rem] p-6 md:p-8 relative">
+          <div
+            className={`lg:col-span-6 relative transition-all duration-700 delay-200 ${
+              isMounted
+                ? "opacity-100 translate-x-0 scale-100"
+                : "opacity-0 translate-x-8 scale-95"
+            }`}
+          >
+            <div className="home-hologram-frame rounded-[2rem] p-6 md:p-8 relative ultra-smooth hover:scale-[1.01]">
               <div className="flex items-center justify-between mb-5 px-1">
                 <span className="text-[9px] uppercase tracking-[0.3em] text-white/35 font-mono">
                   Platform Topology
