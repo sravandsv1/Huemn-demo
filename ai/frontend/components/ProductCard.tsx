@@ -14,7 +14,7 @@ export default function ProductCard({
   isSettings,
   directPath,
   toolId,
-  isLocked,
+  isLocked: initialIsLocked,
 }: {
   title: string;
   desc: string;
@@ -25,7 +25,8 @@ export default function ProductCard({
   isLocked?: boolean;
 }) {
   const router = useRouter();
-  const { isAuthenticated, subscriptionStatus, token, subscribedTools } = useAuthStore();
+  const { isAuthenticated, subscriptionStatus, token, subscribedTools, user } = useAuthStore();
+  const isLocked = initialIsLocked && !(user?.email === "developer@huemn.local" || user?.role === "admin");
   const ref = useRef<HTMLDivElement | null>(null);
   const [toolTokens, setToolTokens] = useState<{tokens_remaining: number, tokens_total: number} | null>(null);
   const API_BASE = getApiBase();

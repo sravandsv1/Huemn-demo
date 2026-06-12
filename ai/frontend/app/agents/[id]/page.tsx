@@ -48,6 +48,10 @@ interface Message {
   role: "user" | "assistant";
   content: string;
   timestamp: Date;
+  hasError?: boolean;
+  interactionId?: string;
+  metadata?: Record<string, any>;
+  data?: Record<string, any>;
 }
 
 interface DebugTraceEntry {
@@ -64,6 +68,7 @@ interface DebugTraceEntry {
   reason?: string;
   timestamp: string;
   has_response?: boolean;
+  interaction_id?: string;
 }
 import ReactFlow, {
   Node,
@@ -90,6 +95,7 @@ import ReactFlow, {
 } from "reactflow";
 import "reactflow/dist/style.css";
 import { getEdgeParams } from "./utils";
+import RichMessage from "@/components/RichMessage";
 
 // ============================================================================
 // TYPES & INTERFACES
@@ -175,6 +181,117 @@ const getNodeColor = (nodeType: string) => {
   return lookupNodeDef(nodeType)?.color || NODE_TYPES.find((n) => n.type === nodeType)?.color || "#60a5fa";
 };
 
+// ============================================================================
+// NODE VALIDATION
+// ============================================================================
+
+const validateNode = (node: any): { isValid: boolean; error?: string } => {
+  const nodeType = node?.nodeType;
+  const config = node?.config || {};
+  const verticalNode = config?.vertical_node;
+  
+  console.log("🔍 Validating node:", {
+    nodeType,
+    config,
+    nodeData: node,
+  });
+
+  // Vertical node validation
+  if (verticalNode) {
+    switch (verticalNode) {
+      case "ca_tax_advisor":
+      case "school_ai_tutor":
+      case "legal_intake_ai":
+      case "police_record_brief":
+        // Check if either system_prompt or prompt is present
+        const hasPrompt = (config.prompt && String(config.prompt).trim() !== "") || 
+                          (config.system_prompt && String(config.system_prompt).trim() !== "");
+        if (!hasPrompt) {
+          return { isValid: false, error: "Prompt or system prompt is required for this node" };
+        }
+        break;
+      case "ca_service_router":
+      case "school_student_router":
+      case "legal_practice_router":
+        if (!config.intents || !Array.isArray(config.intents) || config.intents.length === 0) {
+          return { isValid: false, error: "At least one intent is required" };
+        }
+        break;
+      case "ca_tax_intake_form":
+      case "legal_matter_form":
+      case "school_exam_engine":
+        if (!config.fields || !Array.isArray(config.fields) || config.fields.length === 0) {
+          return { isValid: false, error: "At least one form field is required" };
+        }
+        break;
+      case "police_record_lookup":
+      case "police_record_brief":
+      case "police_policy_rag":
+        // No specific required config for now, but could add later
+        break;
+    }
+  }
+
+  // Generic node validation
+  switch (nodeType) {
+    case "response":
+    case "rich_message":
+      if (config.template_type === "text" && (!config.response || config.response.trim() === "")) {
+        return { isValid: false, error: "Response text is required" };
+      }
+      break;
+    case "llm":
+      if (!config.prompt || config.prompt.trim() === "") {
+        return { isValid: false, error: "LLM prompt is required" };
+      }
+      break;
+    case "intent":
+    case "intent_classifier":
+      if (!config.intents || !Array.isArray(config.intents) || config.intents.length === 0) {
+        return { isValid: false, error: "At least one intent is required" };
+      }
+      break;
+    case "api":
+    case "api_call":
+      if (!config.url || config.url.trim() === "") {
+        return { isValid: false, error: "API URL is required" };
+      }
+      if (!config.method || !["GET", "POST", "PUT", "DELETE"].includes(config.method)) {
+        return { isValid: false, error: "Valid HTTP method is required" };
+      }
+      break;
+    case "condition":
+      if (!config.condition || config.condition.trim() === "") {
+        return { isValid: false, error: "Condition expression is required" };
+      }
+      break;
+    case "agent_delegate":
+    case "agent":
+      if (!config.agent_id || config.agent_id === "") {
+        return { isValid: false, error: "Target agent is required" };
+      }
+      break;
+    case "webhook":
+      if (!config.url || config.url.trim() === "") {
+        return { isValid: false, error: "Webhook URL is required" };
+      }
+      break;
+    case "ai_memory":
+    case "memory":
+      if (!config.memory_key || config.memory_key.trim() === "") {
+        return { isValid: false, error: "Memory key is required" };
+      }
+      break;
+    case "variable":
+      if (!config.operations || !Array.isArray(config.operations) || config.operations.length === 0) {
+        return { isValid: false, error: "At least one variable operation is required" };
+      }
+      break;
+  }
+
+  return { isValid: true };
+};
+
 const lookupPaletteNode = (type: string) =>
   lookupNodeDef(type) || NODE_TYPES.find((n) => n.type === type);
 
@@ -185,6 +302,13 @@ const lookupPaletteNode = (type: string) =>
 const CustomNode = ({ data, selected }: { data: any; selected: boolean }) => {
   const nodeConfig = lookupPaletteNode(data?.nodeType) || NODE_TYPES[0];
   const [isHovered, setIsHovered] = useState(false);
+  
+  // Check if node is misconfigured
+  const validation = validateNode(data);
+  console.log("🎨 Custom Node validation:", {
+    data,
+    validation,
+  });
   
   // Random animation values to prevent synchronized movement
   const animDuration = useMemo(() => `${12 + Math.random() * 6}s`, []); // 12-18s (Slowed down)
@@ -203,38 +327,57 @@ const CustomNode = ({ data, selected }: { data: any; selected: boolean }) => {
   return (
     <>
       <div 
-        className={`organic-membrane group flex flex-col items-center justify-center p-4 min-w-[140px] min-h-[140px] transition-all duration-500 ${selected ? 'selected' : ''}`}
+        className={`organic-membrane group flex flex-col items-center justify-center p-4 min-w-[140px] min-h-[140px] transition-all duration-500 ${selected && !data?.status ? 'selected' : ''}`}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
         style={{
           // Dynamic color injection for the membrane border/glow
-          ['--membrane-border' as any]: selected ? nodeConfig.color : `${nodeConfig.color}60`,
+          ['--membrane-border' as any]: selected && !data?.status ? nodeConfig.color : `${nodeConfig.color}60`,
           
-          // Animation Logic: Only animate when selected
-          // We combine membrane-morph (shape) and membrane-pulse (glow/scale) when selected
-          animationName: selected ? 'membrane-morph, membrane-pulse' : 'none',
-          animationDuration: selected ? `${animDuration}, 2s` : '0s',
-          animationDelay: selected ? `${animDelay}, 0s` : '0s',
+          // Animation Logic: Only animate selected node when it doesn't have execution status!
+          animationName: selected && !data?.status ? 'membrane-morph, membrane-pulse' : 'none',
+          animationDuration: selected && !data?.status ? `${animDuration}, 2s` : '0s',
+          animationDelay: selected && !data?.status ? `${animDelay}, 0s` : '0s',
           animationIterationCount: 'infinite',
           animationDirection: 'alternate, normal', // morph alternates, pulse loops normally
           
           boxShadow: isClickConnecting
             ? `0 0 40px ${nodeConfig.color}, inset 0 0 20px ${nodeConfig.color}40` // Stronger glow in connect mode
-            : selected 
+            : selected && !data?.status
               ? `0 0 50px ${nodeConfig.color}60, inset 0 0 30px ${nodeConfig.color}40`
               : isHovered 
                 ? `0 0 30px ${nodeConfig.color}40, inset 0 0 20px ${nodeConfig.color}20`
                 : undefined,
           cursor: isClickConnecting ? 'crosshair' : 'grab',
-          borderColor: isClickConnecting ? nodeConfig.color : undefined,
-          borderWidth: isClickConnecting ? '2px' : undefined,
-          borderStyle: isClickConnecting ? 'dashed' : undefined,
+          borderColor: isClickConnecting 
+            ? nodeConfig.color 
+            : !validation.isValid 
+              ? '#ef4444' 
+              : undefined,
+          borderWidth: isClickConnecting || !validation.isValid ? '2px' : undefined,
+          borderStyle: isClickConnecting ? 'dashed' : 'solid',
         }}
       >
         {/* Click-Connect Mode Indicator */}
         {isClickConnecting && (
           <div className="absolute -top-10 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-[10px] px-3 py-1.5 rounded-full border border-white/20 whitespace-nowrap z-50 pointer-events-none animate-bounce">
             Select Target Node
+          </div>
+        )}
+
+        {/* Validation Error Badge */}
+        {!validation.isValid && (
+          <div className="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full border border-red-400 shadow-lg z-50 animate-pulse">
+            !
+          </div>
+        )}
+        
+        {/* Error Tooltip on Hover */}
+        {!validation.isValid && isHovered && (
+          <div className="absolute -top-24 left-1/2 transform -translate-x-1/2 bg-red-900/90 text-white text-[10px] px-3 py-2 rounded-lg border border-red-500/50 shadow-xl z-50 whitespace-nowrap backdrop-blur-sm">
+            <div className="font-bold text-red-200 mb-1">Configuration Error</div>
+            <div className="text-red-100">{validation.error}</div>
+            <div className="absolute -bottom-2 left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-8 border-r-8 border-t-8 border-transparent border-t-red-900/90"></div>
           </div>
         )}
 
@@ -317,9 +460,50 @@ const CustomNode = ({ data, selected }: { data: any; selected: boolean }) => {
         )}
       </div>
 
-      {/* Active State Pulse Ring (Only when executing) */}
+      {/* Futuristic Active State - Only when executing */}
       {data?.status === 'executing' && (
-        <div className="absolute inset-0 rounded-[inherit] border-2 border-white animate-ping opacity-50" />
+        <>
+          {/* Smooth pulsing border glow */}
+          <div 
+            className="absolute inset-0 rounded-[inherit]"
+            style={{
+              border: '3px solid',
+              borderColor: nodeConfig?.color || '#00f3ff',
+              animation: 'node-executing-pulse 2s ease-in-out infinite',
+              boxShadow: `0 0 20px ${nodeConfig?.color || '#00f3ff'}, 0 0 40px ${nodeConfig?.color || '#00f3ff'}50, inset 0 0 30px ${nodeConfig?.color || '#00f3ff'}30`
+            }}
+          />
+          {/* Inner pulsing core */}
+          <div 
+            className="absolute inset-4 rounded-full"
+            style={{
+              background: `radial-gradient(circle, ${nodeConfig?.color || '#00f3ff'}60, transparent)`,
+              animation: 'node-inner-pulse 1.5s ease-in-out infinite'
+            }}
+          />
+          {/* Status Indicator Label */}
+          <div className="absolute -top-8 left-1/2 transform -translate-x-1/2 bg-black/90 text-cyan-400 text-[10px] px-3 py-1 rounded-full border border-cyan-500/50 font-semibold whitespace-nowrap backdrop-blur-sm z-20">
+            ⚡ EXECUTING
+          </div>
+        </>
+      )}
+      {/* Completed State */}
+      {data?.status === 'completed' && (
+        <>
+          <div className="absolute -top-6 left-1/2 transform -translate-x-1/2 bg-black/80 text-green-400 text-[10px] px-3 py-1 rounded-full border border-green-500/50 font-semibold whitespace-nowrap">
+            ✓ COMPLETED
+          </div>
+          <div className="absolute inset-0 rounded-[inherit] border-2 border-green-500/50" />
+        </>
+      )}
+      {/* Error State */}
+      {data?.status === 'error' && (
+        <>
+          <div className="absolute -top-6 left-1/2 transform -translate-x-1/2 bg-black/80 text-red-400 text-[10px] px-3 py-1 rounded-full border border-red-500/50 font-semibold whitespace-nowrap">
+            ✗ ERROR
+          </div>
+          <div className="absolute inset-0 rounded-[inherit] border-2 border-red-500 animate-pulse" />
+        </>
       )}
 
       {/* Source Handle (Sender) - Always present for edge rendering */}
@@ -559,6 +743,23 @@ function FlowCanvas({
   const [phoneNumber, setPhoneNumber] = useState("");
   const [selectedIVRAgent, setSelectedIVRAgent] = useState<number | null>(null);
   const [calling, setCalling] = useState(false);
+  const [currentInteractionId, setCurrentInteractionId] = useState<string>('');
+
+  // Generate unique interaction ID
+  const generateInteractionId = () => {
+    return `intr-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  };
+
+  const normalizeDebugTrace = (trace: any[], startStep: number) => {
+    return trace.map((entry, index) => {
+      const stepValue = typeof entry.step === "number" ? entry.step : index + 1;
+      return {
+        ...entry,
+        step: stepValue + startStep,
+        timestamp: entry.timestamp || new Date().toISOString(),
+      };
+    });
+  };
   
   // Click-to-Connect State
   const [connectingSourceId, setConnectingSourceId] = useState<string | null>(null);
@@ -646,7 +847,7 @@ function FlowCanvas({
         label: conn.label || "",
         data: { backendId: conn.id, condition: conn.condition },
         type: "smoothstep",
-        animated: true,
+        animated: false, // Not animated by default
         deletable: true,
         updatable: true, // Allow dragging to disconnect/reconnect
         interactionWidth: 30, // Make edge easier to click
@@ -658,6 +859,106 @@ function FlowCanvas({
     setNodes(flowNodes);
     setEdges(flowEdges);
   }, [agent, setNodes, setEdges]);
+
+  // Update node statuses based on debug trace (REAL-TIME ONLY!)
+  useEffect(() => {
+    console.log("🔄 Debug trace updated - full trace:", debugTrace);
+    if (!debugTrace || debugTrace.length === 0) {
+      setNodes((nds) =>
+        nds.map((n) => ({
+          ...n,
+          data: { ...n.data, status: undefined },
+        }))
+      );
+      setEdges((eds) =>
+        eds.map((e) => ({
+          ...e,
+          animated: false,
+          style: { ...e.style, opacity: 0.5 },
+        }))
+      );
+      return;
+    }
+
+    const interactionIds = [...new Set(debugTrace.map(e => e.interaction_id).filter(Boolean))];
+    console.log("🔗 All interaction IDs in trace:", interactionIds);
+    const latestInteractionId = interactionIds[interactionIds.length - 1];
+    console.log("✅ Latest interaction ID:", latestInteractionId);
+    const latestInteractionTrace = latestInteractionId 
+      ? debugTrace.filter(e => e.interaction_id === latestInteractionId)
+      : debugTrace;
+    console.log("📊 Latest interaction trace entries:", latestInteractionTrace);
+
+    const lastNodeEntry = [...latestInteractionTrace]
+      .reverse()
+      .find((entry) => entry.node_id !== null);
+    console.log("🏠 Last node entry:", lastNodeEntry);
+
+    const completedNodeIds = new Set(
+      latestInteractionTrace
+        .filter((entry) => entry.status === "completed" && entry.node_id !== null)
+        .map((entry) => entry.node_id)
+    );
+    console.log("✅ Completed node IDs:", Array.from(completedNodeIds));
+
+    const errorNodeIds = new Set(
+      latestInteractionTrace
+        .filter((entry) => entry.status === "error" && entry.node_id !== null)
+        .map((entry) => entry.node_id)
+    );
+    console.log("❌ Error node IDs:", Array.from(errorNodeIds));
+
+    const executedNodeIds = [
+      ...latestInteractionTrace
+        .filter((entry) => entry.node_id !== null)
+        .map((entry) => entry.node_id)
+    ];
+    console.log("🚀 Executed node IDs (in order):", executedNodeIds);
+
+    setNodes((nds) =>
+      nds.map((n) => {
+        const nodeId = parseInt(n.id);
+        let status: string | undefined;
+
+        if (errorNodeIds.has(nodeId)) {
+          status = "error";
+        } else if (lastNodeEntry?.node_id === nodeId) {
+          status = lastNodeEntry.status === "error" ? "error" : "executing";
+        } else if (completedNodeIds.has(nodeId)) {
+          status = "completed";
+        } else {
+          status = undefined;
+        }
+
+        return {
+          ...n,
+          data: { ...n.data, status },
+        };
+      })
+    );
+
+    setEdges((eds) =>
+      eds.map((e) => {
+        const sourceId = parseInt(e.source);
+        const targetId = parseInt(e.target);
+        
+        const isSourceExecuted = executedNodeIds.includes(sourceId);
+        const isTargetExecuted = executedNodeIds.includes(targetId);
+        const isEdgeActive = isSourceExecuted && isTargetExecuted;
+
+        return {
+          ...e,
+          animated: isEdgeActive,
+          style: {
+            ...e.style,
+            stroke: isEdgeActive ? '#00f3ff' : '#667085',
+            strokeWidth: isEdgeActive ? 3 : 2,
+            boxShadow: isEdgeActive ? '0 0 10px #00f3ff' : 'none',
+          },
+        };
+      })
+    );
+  }, [debugTrace, setNodes, setEdges]);
 
   // Handle node position updates
   const handleNodesChange = useCallback(
@@ -1162,10 +1463,15 @@ function FlowCanvas({
     setTestInput("");
     setTestLoading(true);
 
+    // Generate unique interaction ID
+    const interactionId = generateInteractionId();
+    setCurrentInteractionId(interactionId);
+
     const newUserMessage: Message = {
       role: "user",
       content: userMessage,
       timestamp: new Date(),
+      interactionId,
     };
     setTestMessages((prev) => [...prev, newUserMessage]);
 
@@ -1188,14 +1494,33 @@ function FlowCanvas({
         }
 
         // Capture debug trace from API response
+        const hasErrorInTrace = response.debug_trace && Array.isArray(response.debug_trace) 
+          ? response.debug_trace.some((entry: any) => entry.status === "error") 
+          : false;
+          
         if (response.debug_trace && Array.isArray(response.debug_trace)) {
-          setDebugTrace(response.debug_trace);
+          console.log("📥 Debug trace from API:", response.debug_trace);
+          setDebugTrace((prev) => {
+            const maxStep = prev.reduce((max, entry) => Math.max(max, entry.step || 0), 0);
+            const normalized = normalizeDebugTrace(response.debug_trace, maxStep).map(entry => ({
+              ...entry,
+              interaction_id: interactionId
+            }));
+            console.log("📋 Normalized new debug trace entries:", normalized);
+            return [...prev, ...normalized];
+          });
         }
 
         const assistantMessage: Message = {
           role: "assistant",
           content: response.response,
           timestamp: new Date(),
+          hasError: hasErrorInTrace,
+          interactionId,
+          metadata: response.metadata,
+          data: response.metadata?.rich_content 
+            ? { rich_content: response.metadata.rich_content, ...response.metadata } 
+            : undefined,
         };
         setTestMessages((prev) => [...prev, assistantMessage]);
       }
@@ -1523,6 +1848,23 @@ function FlowCanvas({
             </div>
             
             <div className="space-y-4">
+              {/* Validation Error */}
+              {(() => {
+                const validation = validateNode(selectedNode.data);
+                if (!validation.isValid && validation.error) {
+                  return (
+                    <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="text-red-400 text-xl">⚠️</span>
+                        <h4 className="text-sm font-semibold text-red-300">Configuration Error</h4>
+                      </div>
+                      <p className="text-xs text-red-200">{validation.error}</p>
+                    </div>
+                  );
+                }
+                return null;
+              })()}
+
               {/* Node Description */}
             {(() => {
               const nodeTypeInfo = lookupPaletteNode(selectedNode.data.nodeType);
@@ -6899,6 +7241,7 @@ function FlowCanvas({
                 isOpen={isDebugOpen}
                 onClose={() => setIsDebugOpen(false)}
                 onRefresh={handleTestRefresh}
+                sessionId={testSessionId}
               />
             </div>
           )}
@@ -6945,25 +7288,38 @@ function FlowCanvas({
           {/* Messages */}
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
             {testMessages.map((message, index) => (
-              <div
-                key={index}
-                className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
-              >
+              message.role === "assistant" && (message.metadata || message.data) ? (
+                <RichMessage
+                  key={index}
+                  message={{
+                    role: "assistant",
+                    text: message.content,
+                    data: message.data || message.metadata,
+                  }}
+                />
+              ) : (
                 <div
-                  className={`max-w-[85%] rounded-lg p-3 text-sm ${
-                    message.role === "user"
-                      ? "bg-blue-500/20 border border-blue-500/30"
-                      : "bg-white/5 border border-white/10"
-                  }`}
+                  key={index}
+                  className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
                 >
-                  <div className="text-white whitespace-pre-wrap break-words">
-                    {message.content}
-                  </div>
-                  <div className="text-xs text-white/40 mt-1">
-                    {new Date(message.timestamp).toLocaleTimeString()}
+                  <div
+                    className={`max-w-[85%] rounded-lg p-3 text-sm ${
+                      message.role === "user"
+                        ? "bg-blue-500/20 border border-blue-500/30"
+                        : message.hasError
+                        ? "bg-red-500/20 border border-red-500/30"
+                        : "bg-white/5 border border-white/10"
+                    }`}
+                  >
+                    <div className="text-white whitespace-pre-wrap break-words">
+                      {message.content}
+                    </div>
+                    <div className="text-xs text-white/40 mt-1">
+                      {new Date(message.timestamp).toLocaleTimeString()}
+                    </div>
                   </div>
                 </div>
-              </div>
+              )
             ))}
             {testLoading && (
               <div className="flex justify-start">

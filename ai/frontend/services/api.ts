@@ -32,7 +32,12 @@ async function safeFetch(url: string, options?: SafeFetchOptions) {
             return { error: `Request failed with status ${response.status}`, status: response.status };
         }
     }
-    const data = await response.json();
+    // Handle empty responses
+    const text = await response.text();
+    if (!text || text.trim() === "") {
+      return null;
+    }
+    const data = JSON.parse(text);
     return data;
   } catch (error) {
     if ((error as any)?.name === "AbortError") {

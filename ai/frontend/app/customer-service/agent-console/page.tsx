@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
 import { Device, Call } from "@twilio/voice-sdk";
 import { useAuthStore } from "@/store/authStore";
 import { toast } from "react-hot-toast";
@@ -17,6 +18,9 @@ import {
   BookOpen,
   ArrowLeftCircle,
   LayoutDashboard,
+  X,
+  Settings,
+  RefreshCw
 } from "lucide-react";
 import AgentConsoleHub from "@/components/customer-service/AgentConsoleHub";
 import SessionContextPanel from "@/components/customer-service/SessionContextPanel";
@@ -48,6 +52,25 @@ interface QueuedCall {
   required_skills: string[];
   timestamp: number;
 }
+
+const tabVariants = {
+  hidden: { opacity: 0, y: 20 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: "easeOut" } },
+  exit: { opacity: 0, y: -20, transition: { duration: 0.3 } }
+};
+
+const cardVariants = {
+  hover: { 
+    scale: 1.02, 
+    boxShadow: "0 10px 40px rgba(99, 102, 241, 0.2)", 
+    transition: { duration: 0.3 } 
+  }
+};
+
+const floatVariants = {
+  initial: { y: 0 },
+  animate: { y: [0, -10, 0], transition: { duration: 6, repeat: Infinity, ease: "easeInOut" } }
+};
 
 export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchToCustomerView?: () => void }) {
   const router = useRouter();
@@ -190,7 +213,6 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
       setTranscript((prev) => [...prev, optimistic]);
     }
     try {
-
       if (voiceMasking && ivrCallSid) {
         const response = await fetch(`${API_BASE}/api/ivr/calls/${ivrCallSid}/agent-say`, {
           method: "POST",
@@ -264,7 +286,6 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
 
     const initDevice = async () => {
       try {
-  
         const response = await fetch(`${API_BASE}/api/voice/token`, {
           headers: { Authorization: `Bearer ${token}` }
         });
@@ -317,7 +338,7 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
           call.on("accept", () => {
               setIncomingConnection(null);
               setActiveCall(call);
-          })
+          });
         });
 
         newDevice.on("error", (error: any) => {
@@ -336,7 +357,6 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
 
         newDevice.register();
         setDevice(newDevice);
-
       } catch (error) {
         console.error("Device init error:", error);
         toast.error("Failed to initialize voice client");
@@ -405,7 +425,6 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
 
     const fetchQueuedCalls = async () => {
       try {
-  
         const res = await fetch(`${API_BASE}/api/routing/queues/calls`, {
           headers: { Authorization: `Bearer ${token}` }
         });
@@ -474,7 +493,6 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
 
   const acceptQueuedCall = async (call: QueuedCall) => {
       try {
-    
           const res = await fetch(`${API_BASE}/api/routing/call/${call.session_id}/accept`, {
               method: "POST",
               headers: {
@@ -498,8 +516,6 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
           setIvrVoiceId(result.ivr_voice_id || call.context?.ivr_voice_id || null);
 
           toast.success("Call accepted. Connecting...");
-          // The backend will now bridge the call to our Twilio Device
-          // The 'incoming' event on the device will trigger shortly
           setSessionId(call.session_id);
           setActiveQueueContext(call.context || null);
           loadChatHistory(call.session_id);
@@ -533,8 +549,6 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
   const handleReturnToBot = async () => {
       if (!activeCall) return;
       
-      // Try to get CallSid from parameters
-      // Note: Twilio Call object parameters usually contain CallSid
       const params = activeCall.parameters || {};
       const callSid = params.CallSid || params.callSid;
 
@@ -544,7 +558,6 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
       }
 
       try {
-    
           const res = await fetch(`${API_BASE}/api/ivr/calls/${callSid}/return-to-bot`, {
               method: "POST",
               headers: { 
@@ -555,7 +568,6 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
           
           if (res.ok) {
               toast.success("Call returned to bot");
-              // Disconnect local leg as the call is now handled by IVR
               activeCall.disconnect();
           } else {
                const err = await res.json();
@@ -573,191 +585,309 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
+  const tabs = [
+    { id: "hub", icon: LayoutDashboard, label: "Hub", color: "cyan" },
+    { id: "voice", icon: Headphones, label: "Voice", color: "indigo" },
+    { id: "tickets", icon: Ticket, label: "Tickets", color: "purple" },
+    { id: "knowledge", icon: BookOpen, label: "Knowledge", color: "pink" }
+  ] as const;
+
+  const colorMap = {
+    cyan: "from-cyan-500/20 to-cyan-600/20 border-cyan-500/30 shadow-[0_0_20px_rgba(34,211,238,0.2)]",
+    indigo: "from-indigo-500/20 to-indigo-600/20 border-indigo-500/30 shadow-[0_0_20px_rgba(99,102,241,0.2)]",
+    purple: "from-purple-500/20 to-purple-600/20 border-purple-500/30 shadow-[0_0_20px_rgba(168,85,247,0.2)]",
+    pink: "from-pink-500/20 to-pink-600/20 border-pink-500/30 shadow-[0_0_20px_rgba(236,72,153,0.2)]"
+  };
+
   return (
-    <div className="flex flex-col h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-900 via-[#09090b] to-black text-white overflow-hidden">
+    <div className="flex flex-col h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white overflow-hidden relative">
       {/* Background Effects */}
       <div className="absolute inset-0 z-0 pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-purple-500/10 rounded-full blur-[120px]" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-indigo-500/10 rounded-full blur-[120px]" />
-      </div>
-
-      <div className="relative z-10 bg-white/5 backdrop-blur-md border-b border-white/10 px-4 py-2 flex items-center justify-between shrink-0 shadow-lg">
-         <div className="flex items-center gap-2">
-           <Button
-             variant="ghost"
-             size="sm"
-             onClick={() => router.back()}
-             className="mr-2 text-white/60 hover:text-white hover:bg-white/10"
-           >
-             <ArrowLeftCircle className="h-4 w-4 mr-2" />
-             Back
-           </Button>
-           <div className="h-6 w-px bg-white/10 mx-2" />
-           <Button 
-              variant="ghost"
-              onClick={() => setActiveTab("hub")}
-              className={`gap-2 transition-all duration-300 ${activeTab === "hub" ? "bg-cyan-500/20 text-cyan-300 shadow-[0_0_15px_rgba(34,211,238,0.3)] border border-cyan-500/30" : "text-white/60 hover:text-white hover:bg-white/10"}`}
-           >
-              <LayoutDashboard className={`h-4 w-4 ${activeTab === "hub" ? "text-cyan-400" : ""}`} />
-              Hub
-           </Button>
-           <Button 
-              variant="ghost"
-              onClick={() => setActiveTab("voice")}
-              className={`gap-2 transition-all duration-300 ${activeTab === "voice" ? "bg-indigo-500/20 text-indigo-300 shadow-[0_0_15px_rgba(99,102,241,0.3)] border border-indigo-500/30" : "text-white/60 hover:text-white hover:bg-white/10"}`}
-           >
-              <Headphones className={`h-4 w-4 ${activeTab === "voice" ? "text-indigo-400" : ""}`} />
-              Voice
-           </Button>
-           <Button 
-              variant="ghost"
-              onClick={() => setActiveTab("tickets")}
-              className={`gap-2 transition-all duration-300 ${activeTab === "tickets" ? "bg-purple-500/20 text-purple-300 shadow-[0_0_15px_rgba(168,85,247,0.3)] border border-purple-500/30" : "text-white/60 hover:text-white hover:bg-white/10"}`}
-           >
-              <Ticket className={`h-4 w-4 ${activeTab === "tickets" ? "text-purple-400" : ""}`} />
-              Tickets
-           </Button>
-           <Button 
-              variant="ghost"
-              onClick={() => setActiveTab("knowledge")}
-              className={`gap-2 transition-all duration-300 ${activeTab === "knowledge" ? "bg-pink-500/20 text-pink-300 shadow-[0_0_15px_rgba(236,72,153,0.3)] border border-pink-500/30" : "text-white/60 hover:text-white hover:bg-white/10"}`}
-           >
-              <BookOpen className={`h-4 w-4 ${activeTab === "knowledge" ? "text-pink-400" : ""}`} />
-              Knowledge Base
-           </Button>
-         </div>
-         
-        <div className="flex items-center gap-2">
-           <ToolSwitcher variant="minimal" />
-           <button
-             onClick={loadConnectorStatus}
-             className="text-sm px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/20 border border-white/20"
-           >
-             {connectorLoading ? "Refreshing..." : "Refresh"}
-           </button>
-           <ConnectorStatusDropdown items={CUSTOMER_SERVICE_CONNECTORS.map((connector) => ({
-             key: connector.key,
-             label: connector.label,
-             configured: configuredMap[connector.key],
-           }))} />
-           <button
-             onClick={() => setShowConnectorConfig(true)}
-             className="text-sm px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/20 border border-white/20"
-           >
-             ⚙️ Configure Tools
-           </button>
-        </div>
-      </div>
-
-      {showConnectorConfig && (
-        <div className="relative z-10 px-4 py-2 border-b border-white/10 bg-white/5">
-          <ConnectorConfig currentTool="customer_service" onClose={() => setShowConnectorConfig(false)} />
-        </div>
-      )}
-      {activeTab === "hub" ? (
-        <AgentConsoleHub
-          queuedCalls={queuedCalls}
-          ticketCount={ticketStats.total}
-          openTicketCount={ticketStats.open}
-          status={status}
-          highlightTicketId={highlightTicketId}
-          onGoVoice={() => setActiveTab("voice")}
-          onGoTickets={(id) => {
-            if (id) setTicketConsoleFocusId(id);
-            setActiveTab("tickets");
+        <motion.div 
+          animate={{ 
+            scale: [1, 1.1, 1], 
+            opacity: [0.1, 0.15, 0.1] 
           }}
-          onAcceptCall={acceptQueuedCall}
+          transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-gradient-to-br from-purple-600/20 to-blue-600/20 rounded-full blur-[120px]" 
         />
-      ) : activeTab === "voice" ? (
-      <div className="relative z-10 flex flex-1 overflow-hidden">
-      {/* Sidebar / Status Panel */}
-      <div className="w-80 bg-black/40 backdrop-blur-xl border-r border-white/10 flex flex-col">
-        <div className="p-6 border-b border-white/10 bg-gradient-to-r from-indigo-500/10 to-transparent">
-            <h1 className="text-xl font-bold flex items-center gap-2 text-white">
-                <div className="p-2 rounded-lg bg-indigo-500/20 border border-indigo-500/30">
-                  <Headphones className="h-5 w-5 text-indigo-400" />
-                </div>
-                Agent Console
-            </h1>
-            <div className="mt-4">
-                <StatusWidget />
-            </div>
-            {status !== 'offline' && (
-                <div className="mt-2 flex items-center gap-2 px-3 py-1">
-                    <div className={`w-2 h-2 rounded-full ${isReady ? 'bg-green-500' : 'bg-red-500'}`} />
-                    <span className="text-xs text-white/60">
-                        {isReady ? 'Voice Client Ready' : voiceError || 'Voice Disconnected'}
-                    </span>
-                </div>
-            )}
+        <motion.div 
+          animate={{ 
+            scale: [1, 1.15, 1], 
+            opacity: [0.08, 0.12, 0.08] 
+          }}
+          transition={{ duration: 10, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+          className="absolute bottom-[-10%] right-[-10%] w-[45%] h-[45%] bg-gradient-to-br from-blue-600/20 to-cyan-500/20 rounded-full blur-[120px]" 
+        />
+      </div>
+
+      {/* Header */}
+      <header className="relative z-10 bg-white/5 backdrop-blur-2xl border-b border-white/10 px-6 py-4 flex items-center justify-between shrink-0 shadow-lg">
+        <div className="flex items-center gap-4">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => router.back()}
+            className="text-white/70 hover:text-white hover:bg-white/10 rounded-xl transition-all duration-300"
+          >
+            <ArrowLeftCircle className="h-5 w-5 mr-2" />
+            Back
+          </Button>
+          
+          <div className="h-8 w-px bg-white/10" />
+          
+          <div className="flex items-center gap-2">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <Button
+                  key={tab.id}
+                  variant="ghost"
+                  onClick={() => setActiveTab(tab.id as any)}
+                  className={`gap-2 px-4 py-2.5 rounded-2xl transition-all duration-400 ${
+                    activeTab === tab.id
+                      ? `bg-gradient-to-r ${colorMap[tab.color]} text-white border`
+                      : "text-white/60 hover:text-white hover:bg-white/10"
+                  }`}
+                >
+                  <Icon className={`h-5 w-5 ${activeTab === tab.id ? "" : "opacity-70"}`} />
+                  <span className="font-medium">{tab.label}</span>
+                </Button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Active Call Panel */}
-        {(activeCall || incomingConnection) && (
-            <div className="p-4 bg-indigo-950/20 m-4 rounded-xl border border-indigo-500/20 shadow-sm">
-                <div className="text-center mb-4">
-                    <div className="w-16 h-16 bg-indigo-500/20 rounded-full flex items-center justify-center mx-auto mb-2">
-                        <User className="h-8 w-8 text-indigo-400" />
-                    </div>
-                    <h3 className="font-semibold text-lg text-white">Incoming Customer</h3>
-                    <p className="text-sm text-indigo-400 font-medium">
-                        {incomingConnection ? "Incoming Call..." : "Connected"}
-                    </p>
-                    {activeCall && <p className="text-2xl font-mono mt-2 text-white">{formatDuration(callDuration)}</p>}
-                </div>
+        <div className="flex items-center gap-3">
+          <ToolSwitcher variant="minimal" />
+          
+          <button
+            onClick={loadConnectorStatus}
+            className="flex items-center gap-2 text-sm px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all duration-300 text-white/80 hover:text-white"
+          >
+            <RefreshCw className={`h-4 w-4 ${connectorLoading ? "animate-spin" : ""}`} />
+            {connectorLoading ? "Refreshing..." : "Refresh"}
+          </button>
+          
+          <ConnectorStatusDropdown items={CUSTOMER_SERVICE_CONNECTORS.map((connector) => ({
+            key: connector.key,
+            label: connector.label,
+            configured: configuredMap[connector.key],
+          }))} />
+          
+          <button
+            onClick={() => setShowConnectorConfig(true)}
+            className="flex items-center gap-2 text-sm px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all duration-300 text-white/80 hover:text-white"
+          >
+            <Settings className="h-4 w-4" />
+            Configure
+          </button>
+        </div>
+      </header>
 
-                <div className="flex justify-center gap-4">
-                    {incomingConnection && !activeCall ? (
-                        <>
-                            <Button size="lg" className="bg-green-500 hover:bg-green-600 rounded-full h-14 w-14" onClick={handleIncomingAccept}>
-                                <Phone className="h-6 w-6" />
-                            </Button>
-                            <Button size="lg" variant="destructive" className="rounded-full h-14 w-14" onClick={handleHangup}>
-                                <PhoneOff className="h-6 w-6" />
-                            </Button>
-                        </>
-                    ) : (
-                        <>
-                            <Button size="lg" variant="outline" className={`rounded-full h-14 w-14 ${isMuted ? 'bg-red-950/20 border-red-500/20 text-red-400' : 'bg-transparent border-white/10 text-white'}`} onClick={toggleMute}>
-                                {isMuted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
-                            </Button>
-                            <Button size="lg" variant="outline" className="rounded-full h-14 w-14 bg-blue-950/20 border-blue-500/20 text-blue-400 hover:bg-blue-900/30" onClick={handleReturnToBot} title="Return to Bot">
-                                <ArrowLeftCircle className="h-6 w-6" />
-                            </Button>
-                            <Button size="lg" variant="destructive" className="rounded-full h-14 w-14" onClick={handleHangup}>
-                                <PhoneOff className="h-6 w-6" />
-                            </Button>
-                        </>
-                    )}
-                </div>
+      {/* Connector Config */}
+      <AnimatePresence>
+        {showConnectorConfig && (
+          <motion.div 
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="relative z-10 bg-white/5 backdrop-blur-xl border-b border-white/10 overflow-hidden"
+          >
+            <div className="px-6 py-4">
+              <ConnectorConfig currentTool="customer_service" onClose={() => setShowConnectorConfig(false)} />
             </div>
+          </motion.div>
         )}
+      </AnimatePresence>
 
-        {/* Queued Calls List */}
-        <div className="flex-1 overflow-hidden flex flex-col">
-            <div className="p-4 bg-white/5 border-y border-white/10">
-                <h3 className="text-sm font-semibold text-white/60 uppercase tracking-wider">Queue ({queuedCalls.length})</h3>
-            </div>
-            <ScrollArea className="flex-1">
-                <div className="p-4 space-y-3">
-                    {queuedCalls.length === 0 ? (
-                        <div className="text-center py-10 text-white/40">
-                            <Clock className="h-10 w-10 mx-auto mb-2 opacity-20" />
-                            <p>No calls in queue</p>
+      {/* Main Content */}
+      <main className="relative z-10 flex-1 overflow-hidden">
+        <AnimatePresence mode="wait">
+          {activeTab === "hub" && (
+            <motion.div
+              key="hub"
+              variants={tabVariants}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              className="h-full"
+            >
+              <AgentConsoleHub
+                queuedCalls={queuedCalls}
+                ticketCount={ticketStats.total}
+                openTicketCount={ticketStats.open}
+                status={status}
+                highlightTicketId={highlightTicketId}
+                onGoVoice={() => setActiveTab("voice")}
+                onGoTickets={(id) => {
+                  if (id) setTicketConsoleFocusId(id);
+                  setActiveTab("tickets");
+                }}
+                onAcceptCall={acceptQueuedCall}
+              />
+            </motion.div>
+          )}
+
+          {activeTab === "voice" && (
+            <motion.div
+              key="voice"
+              variants={tabVariants}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              className="h-full flex overflow-hidden"
+            >
+              {/* Sidebar */}
+              <motion.div 
+                initial={{ x: -100, opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                transition={{ duration: 0.5, ease: "easeOut" }}
+                className="w-80 bg-gradient-to-b from-black/40 to-black/30 backdrop-blur-2xl border-r border-white/10 flex flex-col"
+              >
+                <div className="p-6 border-b border-white/10 bg-gradient-to-r from-indigo-500/10 to-transparent">
+                  <h1 className="text-xl font-bold flex items-center gap-3 text-white">
+                    <div className="p-2.5 rounded-2xl bg-gradient-to-br from-indigo-500/20 to-indigo-600/20 border border-indigo-500/30">
+                      <Headphones className="h-6 w-6 text-indigo-400" />
+                    </div>
+                    Agent Console
+                  </h1>
+                  <div className="mt-4">
+                    <StatusWidget />
+                  </div>
+                  {status !== 'offline' && (
+                      <div className="mt-3 flex items-center gap-2 px-3 py-2 bg-black/30 rounded-xl">
+                          <div className={`w-2.5 h-2.5 rounded-full ${isReady ? 'bg-green-500' : 'bg-red-500'} animate-pulse`} />
+                          <span className="text-xs text-white/70">
+                              {isReady ? 'Voice Client Ready' : voiceError || 'Voice Disconnected'}
+                          </span>
+                      </div>
+                  )}
+                </div>
+
+                {/* Active Call Panel */}
+                <AnimatePresence>
+                  {(activeCall || incomingConnection) && (
+                    <motion.div 
+                      initial={{ scale: 0.9, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      exit={{ scale: 0.9, opacity: 0 }}
+                      transition={{ duration: 0.4, type: "spring" }}
+                      className="p-4 bg-gradient-to-br from-indigo-950/30 to-purple-950/20 m-4 rounded-2xl border border-indigo-500/20 shadow-xl"
+                    >
+                        <div className="text-center mb-5">
+                            <motion.div 
+                              animate={{ scale: [1, 1.05, 1] }}
+                              transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+                              className="w-20 h-20 bg-gradient-to-br from-indigo-500/20 to-indigo-600/20 rounded-full flex items-center justify-center mx-auto mb-3 border border-indigo-500/30"
+                            >
+                              <User className="h-10 w-10 text-indigo-400" />
+                            </motion.div>
+                            <h3 className="font-semibold text-lg text-white mb-1">Incoming Customer</h3>
+                            <p className="text-sm text-indigo-400 font-medium mb-3">
+                                {incomingConnection ? "Incoming Call..." : "Connected"}
+                            </p>
+                            {activeCall && <p className="text-3xl font-mono text-white tracking-wider font-light">{formatDuration(callDuration)}</p>}
                         </div>
-                    ) : (
-                        queuedCalls.map((call) => (
-                            <Card key={call.session_id} className="cursor-pointer hover:bg-white/5 transition-colors border border-white/10 border-l-4 border-l-indigo-500 bg-white/5">
-                                <CardContent className="p-4">
-                                    <div className="flex justify-between items-start mb-2">
-                                        <Badge variant={call.priority > 5 ? "destructive" : "secondary"}>
+
+                        <div className="flex justify-center gap-4">
+                            {incomingConnection && !activeCall ? (
+                                <>
+                                    <motion.div whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.95 }}>
+                                      <Button 
+                                        size="lg" 
+                                        className="bg-gradient-to-r from-green-500 to-green-600 hover:from-green-400 hover:to-green-500 rounded-full h-16 w-16 shadow-lg shadow-green-500/30" 
+                                        onClick={handleIncomingAccept}
+                                      >
+                                          <Phone className="h-7 w-7" />
+                                      </Button>
+                                    </motion.div>
+                                    <motion.div whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.95 }}>
+                                      <Button 
+                                        size="lg" 
+                                        variant="destructive" 
+                                        className="rounded-full h-16 w-16 shadow-lg shadow-red-500/30" 
+                                        onClick={handleHangup}
+                                      >
+                                          <PhoneOff className="h-7 w-7" />
+                                      </Button>
+                                    </motion.div>
+                                </>
+                            ) : (
+                                <>
+                                    <motion.div whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.95 }}>
+                                      <Button 
+                                        size="lg" 
+                                        variant="outline" 
+                                        className={`rounded-full h-16 w-16 ${isMuted ? 'bg-gradient-to-r from-red-500/20 to-red-600/20 border-red-500/30 text-red-400' : 'bg-transparent border-white/10 text-white hover:bg-white/10'}`} 
+                                        onClick={toggleMute}
+                                      >
+                                          {isMuted ? <MicOff className="h-7 w-7" /> : <Mic className="h-7 w-7" />}
+                                      </Button>
+                                    </motion.div>
+                                    <motion.div whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.95 }}>
+                                      <Button 
+                                        size="lg" 
+                                        variant="outline" 
+                                        className="rounded-full h-16 w-16 bg-gradient-to-r from-blue-500/20 to-blue-600/20 border-blue-500/30 text-blue-400 hover:bg-blue-500/30 hover:border-blue-400/40" 
+                                        onClick={handleReturnToBot} 
+                                        title="Return to Bot"
+                                      >
+                                          <ArrowLeftCircle className="h-7 w-7" />
+                                      </Button>
+                                    </motion.div>
+                                    <motion.div whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.95 }}>
+                                      <Button 
+                                        size="lg" 
+                                        variant="destructive" 
+                                        className="rounded-full h-16 w-16 shadow-lg shadow-red-500/30" 
+                                        onClick={handleHangup}
+                                      >
+                                          <PhoneOff className="h-7 w-7" />
+                                      </Button>
+                                    </motion.div>
+                                </>
+                            )}
+                        </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* Queued Calls List */}
+                <div className="flex-1 overflow-hidden flex flex-col">
+                  <div className="px-6 py-4 bg-white/5 border-y border-white/10 flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-white/70 uppercase tracking-widest">Queue ({queuedCalls.length})</h3>
+                    <Clock className="w-4 h-4 text-white/40" />
+                  </div>
+                  <ScrollArea className="flex-1">
+                    <div className="p-4 space-y-3">
+                      {queuedCalls.length === 0 ? (
+                          <div className="text-center py-12 text-white/40">
+                              <Clock className="h-12 w-12 mx-auto mb-3 opacity-20" />
+                              <p className="text-lg">No calls in queue</p>
+                              <p className="text-sm text-white/30 mt-1">You&apos;re all caught up!</p>
+                          </div>
+                      ) : (
+                        queuedCalls.map((call, idx) => (
+                            <motion.div
+                              key={call.session_id}
+                              initial={{ opacity: 0, x: -20 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={{ duration: 0.3, delay: idx * 0.05 }}
+                              whileHover="hover"
+                              variants={cardVariants}
+                              className="cursor-pointer bg-white/5 hover:bg-white/10 border border-white/10 hover:border-indigo-500/30 rounded-2xl p-4 transition-all duration-300"
+                            >
+                                <CardContent className="p-0 space-y-3">
+                                    <div className="flex justify-between items-start">
+                                        <Badge variant={call.priority > 5 ? "destructive" : "default"} className="bg-gradient-to-r from-indigo-500/20 to-purple-500/20 text-indigo-300 border border-indigo-500/30">
                                             Priority {call.priority}
                                         </Badge>
                                         <span className="text-xs text-white/60 font-mono">
                                             {Math.floor((Date.now() / 1000 - call.timestamp))}s wait
                                         </span>
                                     </div>
-                                    <div className="flex items-center gap-2 mb-2">
+                                    <div className="flex items-center gap-2">
                                       <VerticalBadge
                                         vertical={
                                           (call.context?.vertical as string) ||
@@ -769,275 +899,355 @@ export default function AgentConsolePage({ onSwitchToCustomerView }: { onSwitchT
                                         {call.session_id.substring(0, 10)}…
                                       </span>
                                     </div>
-                                    <p className="text-xs text-white/60 mb-3">{call.queue_name} queue</p>
-                                    <Button className="w-full" size="sm" onClick={() => acceptQueuedCall(call)}>
+                                    <p className="text-xs text-white/60">{call.queue_name} queue</p>
+                                    <Button 
+                                      className="w-full mt-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 rounded-xl" 
+                                      onClick={() => acceptQueuedCall(call)}
+                                    >
                                         Accept Call
                                     </Button>
                                 </CardContent>
-                            </Card>
+                            </motion.div>
                         ))
-                    )}
-                </div>
-            </ScrollArea>
-        </div>
-      </div>
-
-      {/* Main Content Area (Context/Summary) */}
-      <div className="flex-1 flex flex-col bg-transparent">
-        <header className="h-16 border-b border-white/10 flex items-center justify-between px-6 bg-white/5 backdrop-blur-sm">
-            <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-                {status === 'offline' ? (
-                    "Agent Offline"
-                ) : activeCall ? (
-                  <>
-                    <span className="relative flex h-3 w-3">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
-                    </span>
-                    Active Session
-                  </>
-                ) : isReady ? "Ready for Calls" : voiceError ? `Voice Unavailable` : "Connecting to Voice..."}
-            </h2>
-            <div className="flex items-center gap-4">
-                {onSwitchToCustomerView && (
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    onClick={onSwitchToCustomerView}
-                    className="border-blue-500/30 text-blue-400 hover:bg-blue-500/10 hover:text-blue-300"
-                  >
-                    Switch to Customer View
-                  </Button>
-                )}
-                {status !== 'offline' && (
-                    <Badge variant="outline" className={`flex items-center gap-1 border-white/10 px-3 py-1 ${isReady ? 'bg-green-500/10 text-green-400 border-green-500/20' : 'bg-red-500/10 text-red-400 border-red-500/20'}`}>
-                        <div className={`w-1.5 h-1.5 rounded-full ${isReady ? 'bg-green-500' : 'bg-red-500'}`} />
-                        Voice Client {isReady ? 'Ready' : 'Not Ready'}
-                    </Badge>
-                )}
-            </div>
-        </header>
-
-        <main className="flex-1 p-6 overflow-auto">
-            {activeCall ? (
-                <div className="grid grid-cols-3 gap-6 h-full">
-                    <Card className="h-full flex flex-col bg-white/5 backdrop-blur-md border-white/10 shadow-2xl">
-                        <CardHeader className="bg-white/5 border-b border-white/5">
-                            <CardTitle className="text-white">Session Context</CardTitle>
-                        </CardHeader>
-                        <CardContent className="flex-1 overflow-auto p-4">
-                            <SessionContextPanel
-                              sessionId={sessionId}
-                              queueContext={activeQueueContext}
-                              ticketInfo={linkedTicketInfo}
-                              onOpenTicket={(id) => {
-                                setTicketConsoleFocusId(id);
-                                setActiveTab("tickets");
-                              }}
-                            />
-                        </CardContent>
-                    </Card>
-
-                    <Card className="h-full flex flex-col bg-white/5 border-white/10">
-                        <CardHeader>
-                            <CardTitle className="text-white">Live Transcript</CardTitle>
-                        </CardHeader>
-                        <CardContent className="flex-1 overflow-auto bg-black/20 rounded-b-lg p-4">
-                            {transcript.length === 0 ? (
-                                <div className="text-center text-white/40 py-10">
-                                    <p>Real-time transcription will appear here...</p>
-                                </div>
-                            ) : (
-                                <div className="space-y-4">
-                                    {transcript.map((msg, idx) => {
-                                        const isAgent = msg.role === "agent";
-                                        const isAssistant = msg.role === "assistant";
-                                        return (
-                                        <div key={idx} className={`flex ${isAgent ? 'justify-end' : 'justify-start'}`}>
-                                            <div className={`max-w-[80%] p-3 rounded-lg ${
-                                                isAgent
-                                                ? 'bg-indigo-900/40 text-indigo-100 border border-indigo-500/30 rounded-tr-none'
-                                                : isAssistant
-                                                ? 'bg-purple-900/30 text-purple-100 border border-purple-500/30 rounded-tl-none'
-                                                : 'bg-white/10 border border-white/10 text-white rounded-tl-none'
-                                            }`}>
-                                                <p className="text-sm">{msg.text}</p>
-                                                <span className="text-[10px] opacity-50 block mt-1 text-right">
-                                                    {new Date(msg.timestamp * 1000).toLocaleTimeString()}
-                                                </span>
-                                            </div>
-                                        </div>
-                                        );
-                                    })}
-                                    <div ref={transcriptEndRef} />
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
-
-                    <Card className="h-full flex flex-col bg-white/5 border-white/10">
-                        <CardHeader className="border-b border-white/10">
-                            <CardTitle className="text-white">Agent Chat</CardTitle>
-                        </CardHeader>
-                        <CardContent className="flex-1 overflow-auto bg-black/20 p-4">
-                            {chatMessages.length === 0 ? (
-                                <div className="text-center text-white/40 py-10">
-                                    <p>Conversation history will appear here...</p>
-                                </div>
-                            ) : (
-                                <div className="space-y-4">
-                                    {chatMessages.map((msg, idx) => {
-                                        const isAgent = msg.role === "agent";
-                                        const isAssistant = msg.role === "assistant";
-                                        return (
-                                        <div key={idx} className={`flex ${isAgent ? 'justify-end' : 'justify-start'}`}>
-                                            <div className={`max-w-[80%] p-3 rounded-lg ${
-                                                isAgent
-                                                ? 'bg-indigo-900/40 text-indigo-100 border border-indigo-500/30 rounded-tr-none'
-                                                : isAssistant
-                                                ? 'bg-purple-900/30 text-purple-100 border border-purple-500/30 rounded-tl-none'
-                                                : 'bg-white/10 border border-white/10 text-white rounded-tl-none'
-                                            }`}>
-                                                <p className="text-sm">{msg.text}</p>
-                                                <span className="text-[10px] opacity-50 block mt-1 text-right">
-                                                    {new Date(msg.timestamp * 1000).toLocaleTimeString()}
-                                                </span>
-                                            </div>
-                                        </div>
-                                        );
-                                    })}
-                                    <div ref={chatEndRef} />
-                                </div>
-                            )}
-                        </CardContent>
-                        <div className="p-4 border-t border-white/10 bg-white/5">
-                            <div className="flex items-center gap-2">
-                                <input
-                                    value={chatInput}
-                                    onChange={(e) => setChatInput(e.target.value)}
-                                    onKeyDown={(e) => {
-                                      if (e.key === "Enter") {
-                                        e.preventDefault();
-                                        handleSendChat();
-                                      }
-                                    }}
-                                    className="flex-1 bg-black/40 border border-white/10 rounded-md px-3 py-2 text-sm text-white placeholder:text-white/40"
-                                    placeholder="Send a message to the customer..."
-                                />
-                                <Button onClick={handleSendChat} className="bg-indigo-600 hover:bg-indigo-500">
-                                    Send
-                                </Button>
-                            </div>
-                        </div>
-                    </Card>
-                </div>
-            ) : (
-                <div className="h-full flex flex-col items-center justify-center text-white/40">
-                    <div className="grid grid-cols-2 gap-6 h-full w-full">
-                        <Card className="h-full flex flex-col bg-white/5 border-white/10">
-                            <CardHeader className="border-b border-white/10">
-                                <CardTitle className="text-white">Voice Console</CardTitle>
-                            </CardHeader>
-                            <CardContent className="flex-1 flex flex-col items-center justify-center text-white/40">
-                                <div className="w-24 h-24 bg-white/5 rounded-full flex items-center justify-center mb-6">
-                                    <Headphones className="h-10 w-10 text-white/20" />
-                                </div>
-                                <h3 className="text-xl font-medium text-white/60 mb-2">Waiting for calls</h3>
-                                <p className="max-w-md text-center text-white/40">
-                                    Set your status to "Online" to receive calls from the queue. 
-                                    Incoming calls will appear in the sidebar.
-                                </p>
-                            </CardContent>
-                        </Card>
-                        <Card className="h-full flex flex-col bg-white/5 border-white/10">
-                            <CardHeader className="border-b border-white/10">
-                                <CardTitle className="text-white">Agent Chat</CardTitle>
-                            </CardHeader>
-                            <CardContent className="flex-1 overflow-auto bg-black/20 p-4">
-                                {chatMessages.length === 0 ? (
-                                    <div className="text-center text-white/40 py-10">
-                                        <p>Conversation history will appear here...</p>
-                                    </div>
-                                ) : (
-                                    <div className="space-y-4">
-                                        {chatMessages.map((msg, idx) => (
-                                            <div key={idx} className={`flex ${msg.role === 'agent' ? 'justify-end' : 'justify-start'}`}>
-                                                <div className={`max-w-[80%] p-3 rounded-lg ${
-                                                    msg.role === 'agent' 
-                                                    ? 'bg-indigo-900/40 text-indigo-100 border border-indigo-500/30 rounded-tr-none' 
-                                                    : 'bg-white/10 border border-white/10 text-white rounded-tl-none'
-                                                }`}>
-                                                    <p className="text-sm">{msg.text}</p>
-                                                    <span className="text-[10px] opacity-50 block mt-1 text-right">
-                                                        {new Date(msg.timestamp * 1000).toLocaleTimeString()}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        ))}
-                                        <div ref={chatEndRef} />
-                                    </div>
-                                )}
-                            </CardContent>
-                            <div className="p-4 border-t border-white/10 bg-white/5">
-                                <div className="flex items-center gap-2 mb-3">
-                                    <input
-                                        value={sessionInput}
-                                        onChange={(e) => setSessionInput(e.target.value)}
-                                        onKeyDown={(e) => {
-                                          if (e.key === "Enter") {
-                                            e.preventDefault();
-                                            handleLoadSession();
-                                          }
-                                        }}
-                                        className="flex-1 bg-black/40 border border-white/10 rounded-md px-3 py-2 text-sm text-white placeholder:text-white/40"
-                                        placeholder="Paste session id to load history..."
-                                    />
-                                    <Button onClick={handleLoadSession} className="bg-white/10 hover:bg-white/20 border border-white/20">
-                                        Load
-                                    </Button>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <input
-                                        value={chatInput}
-                                        onChange={(e) => setChatInput(e.target.value)}
-                                        onKeyDown={(e) => {
-                                          if (e.key === "Enter") {
-                                            e.preventDefault();
-                                            handleSendChat();
-                                          }
-                                        }}
-                                        className="flex-1 bg-black/40 border border-white/10 rounded-md px-3 py-2 text-sm text-white placeholder:text-white/40"
-                                        placeholder="Send a message to the customer..."
-                                    />
-                                    <Button onClick={handleSendChat} className="bg-indigo-600 hover:bg-indigo-500" disabled={!sessionId}>
-                                        Send
-                                    </Button>
-                                </div>
-                            </div>
-                        </Card>
+                      )}
                     </div>
+                  </ScrollArea>
                 </div>
-            )}
-        </main>
-      </div>
-      </div>
-      ) : activeTab === "tickets" ? (
-        <div className="flex-1 overflow-hidden p-4">
-            <TicketConsole
-              initialTicketId={ticketConsoleFocusId}
-              onSessionLink={(sid) => {
-                setSessionId(sid);
-                setSessionInput(sid);
-                setActiveTab("voice");
-                loadChatHistory(sid);
-              }}
-            />
-        </div>
-      ) : (
-        <div className="flex-1 overflow-hidden p-4">
-            <EnhancedKnowledgeAI embedded={true} />
-        </div>
-      )}
+              </motion.div>
+
+              {/* Main Content Area */}
+              <div className="flex-1 flex flex-col bg-transparent">
+                <motion.header 
+                  initial={{ y: -20, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  transition={{ duration: 0.5, delay: 0.2 }}
+                  className="h-20 border-b border-white/10 flex items-center justify-between px-8 bg-white/5 backdrop-blur-xl"
+                >
+                    <h2 className="text-xl font-semibold text-white flex items-center gap-3">
+                        {status === 'offline' ? (
+                            "Agent Offline"
+                        ) : activeCall ? (
+                          <div className="flex items-center gap-2">
+                            <span className="relative flex h-3.5 w-3.5">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                              <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-red-500"></span>
+                            </span>
+                            Active Session
+                          </div>
+                        ) : isReady ? "Ready for Calls" : voiceError ? `Voice Unavailable` : "Connecting to Voice..."}
+                    </h2>
+                    <div className="flex items-center gap-4">
+                        {onSwitchToCustomerView && (
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            onClick={onSwitchToCustomerView}
+                            className="border-blue-500/30 text-blue-400 hover:bg-blue-500/10 hover:text-blue-300 rounded-xl"
+                          >
+                            Switch to Customer View
+                          </Button>
+                        )}
+                        {status !== 'offline' && (
+                            <Badge variant="outline" className={`flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 ${isReady ? 'border-green-500/30 text-green-400' : 'border-red-500/30 text-red-400'}`}>
+                                <div className={`w-2 h-2 rounded-full ${isReady ? 'bg-green-500' : 'bg-red-500'}`} />
+                                Voice Client {isReady ? 'Ready' : 'Not Ready'}
+                            </Badge>
+                        )}
+                    </div>
+                </motion.header>
+
+                <main className="flex-1 p-6 overflow-auto">
+                    {activeCall ? (
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-full">
+                            <motion.div
+                              initial={{ opacity: 0, x: -20 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={{ duration: 0.5, delay: 0.3 }}
+                            >
+                              <Card className="h-full flex flex-col bg-white/5 backdrop-blur-2xl border-white/10 shadow-2xl border rounded-3xl overflow-hidden">
+                                  <CardHeader className="bg-white/5 border-b border-white/10 p-6">
+                                      <CardTitle className="text-white text-lg">Session Context</CardTitle>
+                                  </CardHeader>
+                                  <CardContent className="flex-1 overflow-auto p-6">
+                                      <SessionContextPanel
+                                        sessionId={sessionId}
+                                        queueContext={activeQueueContext}
+                                        ticketInfo={linkedTicketInfo}
+                                        onOpenTicket={(id) => {
+                                          setTicketConsoleFocusId(id);
+                                          setActiveTab("tickets");
+                                        }}
+                                      />
+                                  </CardContent>
+                              </Card>
+                            </motion.div>
+
+                            <motion.div
+                              initial={{ opacity: 0, y: 20 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ duration: 0.5, delay: 0.4 }}
+                            >
+                              <Card className="h-full flex flex-col bg-white/5 border-white/10 rounded-3xl overflow-hidden">
+                                  <CardHeader className="p-6 border-b border-white/10">
+                                      <CardTitle className="text-white text-lg">Live Transcript</CardTitle>
+                                  </CardHeader>
+                                  <CardContent className="flex-1 overflow-auto bg-black/20 p-6">
+                                      {transcript.length === 0 ? (
+                                          <div className="text-center text-white/40 py-12">
+                                              <p className="text-lg">Real-time transcription will appear here...</p>
+                                          </div>
+                                      ) : (
+                                          <div className="space-y-4">
+                                              {transcript.map((msg, idx) => {
+                                                  const isAgent = msg.role === "agent";
+                                                  const isAssistant = msg.role === "assistant";
+                                                  return (
+                                                  <motion.div 
+                                                    key={idx}
+                                                    initial={{ opacity: 0, y: 10 }}
+                                                    animate={{ opacity: 1, y: 0 }}
+                                                    transition={{ duration: 0.3 }}
+                                                    className={`flex ${isAgent ? 'justify-end' : 'justify-start'}`}
+                                                  >
+                                                      <div className={`max-w-[85%] p-4 rounded-2xl ${
+                                                          isAgent
+                                                          ? 'bg-gradient-to-br from-indigo-900/50 to-indigo-800/40 text-indigo-100 border border-indigo-500/30 rounded-tr-none'
+                                                          : isAssistant
+                                                          ? 'bg-gradient-to-br from-purple-900/40 to-purple-800/30 text-purple-100 border border-purple-500/30 rounded-tl-none'
+                                                          : 'bg-white/10 border border-white/10 text-white rounded-tl-none'
+                                                      }`}>
+                                                          <p className="text-sm leading-relaxed">{msg.text}</p>
+                                                          <span className="text-[10px] opacity-50 block mt-2 text-right">
+                                                              {new Date(msg.timestamp * 1000).toLocaleTimeString()}
+                                                          </span>
+                                                      </div>
+                                                  </motion.div>
+                                                  );
+                                              })}
+                                              <div ref={transcriptEndRef} />
+                                          </div>
+                                      )}
+                                  </CardContent>
+                              </Card>
+                            </motion.div>
+
+                            <motion.div
+                              initial={{ opacity: 0, x: 20 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={{ duration: 0.5, delay: 0.5 }}
+                            >
+                              <Card className="h-full flex flex-col bg-white/5 border-white/10 rounded-3xl overflow-hidden">
+                                  <CardHeader className="p-6 border-b border-white/10">
+                                      <CardTitle className="text-white text-lg">Agent Chat</CardTitle>
+                                  </CardHeader>
+                                  <CardContent className="flex-1 overflow-auto bg-black/20 p-6">
+                                      {chatMessages.length === 0 ? (
+                                          <div className="text-center text-white/40 py-12">
+                                              <p className="text-lg">Conversation history will appear here...</p>
+                                          </div>
+                                      ) : (
+                                          <div className="space-y-4">
+                                              {chatMessages.map((msg, idx) => {
+                                                  const isAgent = msg.role === "agent";
+                                                  const isAssistant = msg.role === "assistant";
+                                                  return (
+                                                  <motion.div 
+                                                    key={idx}
+                                                    initial={{ opacity: 0, y: 10 }}
+                                                    animate={{ opacity: 1, y: 0 }}
+                                                    transition={{ duration: 0.3 }}
+                                                    className={`flex ${isAgent ? 'justify-end' : 'justify-start'}`}
+                                                  >
+                                                      <div className={`max-w-[85%] p-4 rounded-2xl ${
+                                                          isAgent
+                                                          ? 'bg-gradient-to-br from-indigo-900/50 to-indigo-800/40 text-indigo-100 border border-indigo-500/30 rounded-tr-none'
+                                                          : isAssistant
+                                                          ? 'bg-gradient-to-br from-purple-900/40 to-purple-800/30 text-purple-100 border border-purple-500/30 rounded-tl-none'
+                                                          : 'bg-white/10 border border-white/10 text-white rounded-tl-none'
+                                                      }`}>
+                                                          <p className="text-sm leading-relaxed">{msg.text}</p>
+                                                          <span className="text-[10px] opacity-50 block mt-2 text-right">
+                                                              {new Date(msg.timestamp * 1000).toLocaleTimeString()}
+                                                          </span>
+                                                      </div>
+                                                  </motion.div>
+                                                  );
+                                              })}
+                                              <div ref={chatEndRef} />
+                                          </div>
+                                      )}
+                                  </CardContent>
+                                  <div className="p-4 border-t border-white/10 bg-white/5">
+                                      <div className="flex items-center gap-3">
+                                          <input
+                                              value={chatInput}
+                                              onChange={(e) => setChatInput(e.target.value)}
+                                              onKeyDown={(e) => {
+                                                if (e.key === "Enter") {
+                                                  e.preventDefault();
+                                                  handleSendChat();
+                                                }
+                                              }}
+                                              className="flex-1 bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/40 focus:outline-none focus:border-indigo-500/50 transition-all duration-300"
+                                              placeholder="Send a message to the customer..."
+                                          />
+                                          <Button 
+                                            onClick={handleSendChat} 
+                                            className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 rounded-xl px-6"
+                                          >
+                                            Send
+                                          </Button>
+                                      </div>
+                                  </div>
+                              </Card>
+                            </motion.div>
+                        </div>
+                    ) : (
+                        <div className="h-full flex flex-col items-center justify-center text-white/40">
+                            <motion.div
+                              initial={{ opacity: 0, scale: 0.9 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              transition={{ duration: 0.6 }}
+                              className="grid grid-cols-1 lg:grid-cols-2 gap-8 h-full w-full max-w-5xl p-8"
+                            >
+                                <motion.div whileHover="hover" variants={cardVariants}>
+                                  <Card className="h-full flex flex-col bg-white/5 border-white/10 rounded-3xl overflow-hidden shadow-xl">
+                                      <CardHeader className="p-6 border-b border-white/10 bg-white/5">
+                                          <CardTitle className="text-white text-lg">Voice Console</CardTitle>
+                                      </CardHeader>
+                                      <CardContent className="flex-1 flex flex-col items-center justify-center p-8">
+                                          <motion.div variants={floatVariants} initial="initial" animate="animate">
+                                            <div className="w-32 h-32 bg-gradient-to-br from-indigo-500/20 to-purple-500/20 rounded-full flex items-center justify-center mb-6 border border-indigo-500/30 shadow-lg">
+                                              <Headphones className="h-14 w-14 text-white/40" />
+                                            </div>
+                                          </motion.div>
+                                          <h3 className="text-2xl font-medium text-white/70 mb-3">Waiting for calls</h3>
+                                          <p className="max-w-md text-center text-white/50 leading-relaxed">
+                                              Set your status to "Online" to receive calls from the queue. 
+                                              Incoming calls will appear in the sidebar.
+                                          </p>
+                                      </CardContent>
+                                  </Card>
+                                </motion.div>
+
+                                <motion.div whileHover="hover" variants={cardVariants}>
+                                  <Card className="h-full flex flex-col bg-white/5 border-white/10 rounded-3xl overflow-hidden shadow-xl">
+                                      <CardHeader className="p-6 border-b border-white/10 bg-white/5">
+                                          <CardTitle className="text-white text-lg">Agent Chat</CardTitle>
+                                      </CardHeader>
+                                      <CardContent className="flex-1 overflow-auto bg-black/20 p-6">
+                                          {chatMessages.length === 0 ? (
+                                              <div className="text-center text-white/40 py-12">
+                                                  <p className="text-lg">Conversation history will appear here...</p>
+                                              </div>
+                                          ) : (
+                                              <div className="space-y-4">
+                                                  {chatMessages.map((msg, idx) => (
+                                                      <div key={idx} className={`flex ${msg.role === 'agent' ? 'justify-end' : 'justify-start'}`}>
+                                                          <div className={`max-w-[85%] p-4 rounded-2xl ${
+                                                              msg.role === 'agent' 
+                                                              ? 'bg-gradient-to-br from-indigo-900/50 to-indigo-800/40 text-indigo-100 border border-indigo-500/30 rounded-tr-none' 
+                                                              : 'bg-white/10 border border-white/10 text-white rounded-tl-none'
+                                                          }`}>
+                                                              <p className="text-sm leading-relaxed">{msg.text}</p>
+                                                              <span className="text-[10px] opacity-50 block mt-2 text-right">
+                                                                  {new Date(msg.timestamp * 1000).toLocaleTimeString()}
+                                                              </span>
+                                                          </div>
+                                                      </div>
+                                                  ))}
+                                                  <div ref={chatEndRef} />
+                                              </div>
+                                          )}
+                                      </CardContent>
+                                      <div className="p-6 border-t border-white/10 bg-white/5">
+                                          <div className="flex items-center gap-3 mb-4">
+                                              <input
+                                                  value={sessionInput}
+                                                  onChange={(e) => setSessionInput(e.target.value)}
+                                                  onKeyDown={(e) => {
+                                                    if (e.key === "Enter") {
+                                                      e.preventDefault();
+                                                      handleLoadSession();
+                                                    }
+                                                  }}
+                                                  className="flex-1 bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/40 focus:outline-none focus:border-indigo-500/50 transition-all duration-300"
+                                                  placeholder="Paste session id to load history..."
+                                              />
+                                              <Button 
+                                                onClick={handleLoadSession} 
+                                                className="bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl"
+                                              >
+                                                  Load
+                                              </Button>
+                                          </div>
+                                          <div className="flex items-center gap-3">
+                                              <input
+                                                  value={chatInput}
+                                                  onChange={(e) => setChatInput(e.target.value)}
+                                                  onKeyDown={(e) => {
+                                                    if (e.key === "Enter") {
+                                                      e.preventDefault();
+                                                      handleSendChat();
+                                                    }
+                                                  }}
+                                                  className="flex-1 bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/40 focus:outline-none focus:border-indigo-500/50 transition-all duration-300"
+                                                  placeholder="Send a message to the customer..."
+                                              />
+                                              <Button 
+                                                onClick={handleSendChat} 
+                                                className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 rounded-xl px-6"
+                                                disabled={!sessionId}
+                                              >
+                                                  Send
+                                              </Button>
+                                          </div>
+                                      </div>
+                                  </Card>
+                                </motion.div>
+                            </motion.div>
+                        </div>
+                    )}
+                </main>
+              </div>
+            </motion.div>
+          )}
+
+          {activeTab === "tickets" && (
+            <motion.div
+              key="tickets"
+              variants={tabVariants}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              className="h-full p-4"
+            >
+              <TicketConsole
+                initialTicketId={ticketConsoleFocusId}
+                onSessionLink={(sid) => {
+                  setSessionId(sid);
+                  setSessionInput(sid);
+                  setActiveTab("voice");
+                  loadChatHistory(sid);
+                }}
+              />
+            </motion.div>
+          )}
+
+          {activeTab === "knowledge" && (
+            <motion.div
+              key="knowledge"
+              variants={tabVariants}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              className="h-full p-4"
+            >
+              <EnhancedKnowledgeAI embedded={true} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </main>
     </div>
   );
 }

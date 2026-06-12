@@ -630,7 +630,60 @@ class AgentExecutor:
         if not isinstance(result.get("debug_trace"), list):
             result["debug_trace"] = []
         
+        # Update conversation with final node ID so next user message picks up from here
+        final_node_id = result.get("node_id")
+        if final_node_id:
+            conversation.current_node_id = final_node_id
+            self.db.add(conversation)
+            try:
+                self.db.commit()
+            except Exception as e:
+                logger.error(f"Failed to update conversation.current_node_id: {e}")
+                self.db.rollback()
+        
         return result
+    
+    def _validate_node_configuration(self, node: AgentNode) -> tuple[bool, Optional[str]]:
+        """Validate node configuration before execution"""
+        config = node.config or {}
+        node_type = node.node_type
+        vertical_node = config.get("vertical_node")
+        
+        # Validate vertical nodes first
+        if vertical_node:
+            if vertical_node in ["ca_tax_advisor", "school_ai_tutor", "legal_intake_ai", "police_record_brief"]:
+                # Check if either system_prompt or prompt is present
+                has_prompt = (
+                    (config.get("prompt") and str(config.get("prompt", "")).strip() != "")
+                    or (config.get("system_prompt") and str(config.get("system_prompt", "")).strip() != "")
+                )
+                if not has_prompt:
+                    return False, "Prompt or system prompt is required for this node"
+            elif vertical_node in ["ca_service_router", "school_student_router", "legal_practice_router"]:
+                if not config.get("intents") or not isinstance(config.get("intents"), list) or len(config.get("intents", [])) == 0:
+                    return False, "At least one intent is required"
+            elif vertical_node in ["ca_tax_intake_form", "legal_matter_form", "school_exam_engine"]:
+                if not config.get("fields") or not isinstance(config.get("fields"), list) or len(config.get("fields", [])) == 0:
+                    return False, "At least one form field is required"
+        
+        # Validate generic nodes
+        if node_type == NodeType.RESPONSE or node_type == NodeType.RICH_MESSAGE:
+            if config.get("template_type", "text") == "text":
+                if not config.get("response") or str(config.get("response", "")).strip() == "":
+                    return False, "Response text is required"
+        elif node_type == NodeType.LLM:
+            if not config.get("prompt") or str(config.get("prompt", "")).strip() == "":
+                return False, "LLM prompt is required"
+        elif node_type == NodeType.INTENT:
+            if not config.get("intents") or not isinstance(config.get("intents"), list) or len(config.get("intents", [])) == 0:
+                return False, "At least one intent is required"
+        elif node_type == NodeType.API:
+            if not config.get("url") or str(config.get("url", "")).strip() == "":
+                return False, "API URL is required"
+            if config.get("method") not in ["GET", "POST", "PUT", "DELETE", None]:
+                return False, "Valid HTTP method is required"
+        
+        return True, None
     
     async def _execute_node(
         self,
@@ -707,6 +760,27 @@ class AgentExecutor:
                 "node_id": None,
                 "context": context,
                 "metadata": {"error": "node_not_found"}
+            }
+        
+        # Validate node configuration before execution
+        is_valid, validation_error = self._validate_node_configuration(node)
+        if not is_valid:
+            logger.error(f"Node {node_id} configuration invalid: {validation_error}")
+            self.debug_trace.append({
+                "step": len(self.debug_trace) + 1,
+                "node_id": node_id,
+                "node_type": node.node_type.value,
+                "node_name": node.name or node.label or f"Node {node_id}",
+                "status": "error",
+                "message": f"Configuration error: {validation_error}",
+                "error": "invalid_config",
+                "timestamp": datetime.utcnow().isoformat()
+            })
+            return {
+                "response": "There's a configuration issue with this agent. Please contact support.",
+                "node_id": None,
+                "context": context,
+                "metadata": {"error": "invalid_config", "error_details": validation_error}
             }
         
         logger.info(f"Executing node {node_id} ({node.node_type.value})")
@@ -1112,8 +1186,8 @@ class AgentExecutor:
                 logger.warning(f"Failed to emit node_error event: {ws_err}")
 
             result = {
-                "response": "I encountered an error processing your request.",
-                "node_id": None,
+                "response": f"I encountered an error: {str(e)}",
+                "next_node_id": None,
                 "context": context,
                 "metadata": {"error": str(e)}
             }
@@ -1205,7 +1279,7 @@ class AgentExecutor:
 
         # Pause chain only when the user must read/reply before the next step
         pause_chain_on_response = (
-            node.node_type in (NodeType.RESPONSE, NodeType.MESSAGE, NodeType.END, NodeType.LLM, NodeType.HANDOFF)
+            node.node_type in (NodeType.RESPONSE, NodeType.MESSAGE, NodeType.END, NodeType.LLM, NodeType.HANDOFF, NodeType.RICH_MESSAGE)
             or (node.node_type == NodeType.HANDOFF_INTELLIGENCE and metadata.get("handoff_initiated"))
             or metadata.get("awaiting_input")
             or (metadata.get("rich_content") and payload.get("type") in ("form", "file_upload", "handoff"))
@@ -1222,6 +1296,11 @@ class AgentExecutor:
         if node.node_type in (NodeType.RESPONSE, NodeType.MESSAGE, NodeType.END):
             next_node_id = None
             result["prevent_default_connection"] = True
+        elif node.node_type == NodeType.RICH_MESSAGE:
+            # Only prevent default connection if we are waiting for input (not after form submission)
+            if not metadata.get("form_received") and not metadata.get("continue_after_response"):
+                next_node_id = None
+                result["prevent_default_connection"] = True
         
         # Check if we should skip default connection lookup
         # This is useful for Condition nodes that evaluate to False and have no fallback
@@ -1280,11 +1359,53 @@ class AgentExecutor:
                 "timestamp": datetime.utcnow().isoformat()
             })
         
-        # If there's a next node, continue execution (chaining)
-        # We continue even if there is a response, to allow "Think -> Act" or "Message -> Logic" chains
-        # CRITICAL: Do not auto-chain if the next node is the same as the current node (retry/self-loop)
-        # This prevents immediate re-execution with the same user message, which causes duplicate prompts.
+        # Define which nodes are auto-chainable (logic-only, no user interaction needed)
+        auto_chainable_node_types = {
+            NodeType.START,
+            NodeType.INTENT,
+            NodeType.ENTITY,
+            NodeType.CONDITION,
+            NodeType.BRANCH,
+            NodeType.MERGE,
+            NodeType.VARIABLE,
+            NodeType.DATA_TRANSFORMER,
+            NodeType.SESSION_STATE,
+            NodeType.DB_TRANSACTION,
+            NodeType.DELAY,
+            NodeType.LOOP,
+            NodeType.EVENT_TRIGGER,
+            NodeType.AI_DECISION,
+            NodeType.AI_FUNCTION,
+            NodeType.AI_EMBEDDING,
+            NodeType.AI_VECTOR_SEARCH,
+            NodeType.DATA_ANALYSIS,
+            NodeType.DOCUMENT_PROCESSOR,
+            NodeType.FILE_PROCESSOR,
+            NodeType.WEB_SCRAPER,
+            NodeType.EMAIL_PROCESSOR,
+            NodeType.NOTIFICATION,
+            NodeType.CALENDAR,
+            NodeType.WORKFLOW_AUTOMATION,
+            NodeType.TASK_SCHEDULER
+        }
+        
+        # If there's a next node, continue execution (chaining) ONLY if:
+        # - Current node is auto-chainable (logic-only, no user interaction needed)
+        # - AND we don't have a response that requires user attention
+        # - AND next node is not same as current node (prevent self-loop)
+        should_chain = False
         if next_node_id and next_node_id != node_id:
+            # Check if current node is auto-chainable
+            current_is_chainable = node.node_type in auto_chainable_node_types
+            # Check if we don't have a response that should pause the flow
+            has_pausing_response = (
+                bool(result.get("response")) and not 
+                (node.node_type == NodeType.START and not result.get("response").strip())
+            )
+            
+            should_chain = current_is_chainable and not has_pausing_response
+        
+        if should_chain:
             # Improved Chaining Logic:
             next_result = await self._execute_node(
                 agent_id=agent_id,
@@ -1384,7 +1505,7 @@ class AgentExecutor:
 
         if not is_llm_configured():
             return {
-                "response": "",
+                "response": config.get("response", "") or "Okay, let's continue.",
                 "next_node_id": None,
                 "context": context,
                 "metadata": {
@@ -1393,6 +1514,7 @@ class AgentExecutor:
                     "no_llm_configured": True,
                     "warning": "LLM API key not configured. This AI node was skipped; other flow steps still run.",
                     "vertical_node": config.get("vertical_node"),
+                    "continue_after_response": True
                 },
             }
         prompt = config.get("prompt", "")
@@ -1508,6 +1630,7 @@ class AgentExecutor:
                     logger.warning(f"Failed to parse JSON from LLM response: {llm_response[:100]}...")
                     # Fallback: try to extract with regex or just ignore
             
+            # Don't set next_node_id to None here - let the main _execute_node handle finding the next node via connections
             return {
                 "response": llm_response,
                 "next_node_id": None,
@@ -1516,7 +1639,9 @@ class AgentExecutor:
                     "model": model, 
                     "extracted": extracted_values if extracted_values else None,
                     "response_length": len(llm_response),
-                    "extracted_count": len(extracted_values) if extracted_values else 0
+                    "extracted_count": len(extracted_values) if extracted_values else 0,
+                    "vertical_node": config.get("vertical_node"),
+                    "continue_after_response": True  # Allow chaining to next node after showing the response
                 }
             }
         except Exception as e:
@@ -1877,7 +2002,8 @@ class AgentExecutor:
                 logger.warning(f"LLM intent fallback failed, using rules: {e}")
 
         context["intent"] = detected_intent
-        intent_matched = detected_intent in intents if intents else True
+        # Only consider intent matched if confidence >= threshold
+        intent_matched = detected_intent in intents and score >= threshold if intents else True
 
         return {
             "response": "",
@@ -2864,6 +2990,8 @@ class AgentExecutor:
             "context": context,
             "metadata": {}
         }
+    
+
     
     def _set_nested_value(self, context: Dict[str, Any], path: str, value: Any) -> None:
         """Set a value in a nested dictionary using dot notation"""
@@ -5606,7 +5734,7 @@ class AgentExecutor:
         }
 
     async def _execute_rich_message_node(self, node: AgentNode, context: Dict[str, Any]) -> Dict[str, Any]:
-        """Execute Rich Message node - Renders structured UI elements"""
+        """Execute Rich Message node - Renders structured UI elements or asks questions for form fields in chat"""
         config = node.config or {}
         template_type = config.get("template_type", "text")
         items = config.get("items", [])
@@ -5617,15 +5745,86 @@ class AgentExecutor:
             f"Please complete: {title}" if template_type == "form" else "Rich content not supported."
         )
 
-        if template_type == "form" and context.get("form_submission"):
-            context["last_form_data"] = context["form_submission"]
+        if template_type == "form":
+            # Initialize form state if needed
+            if "form_data" not in context:
+                context["form_data"] = {}
+            if "current_field_index" not in context:
+                context["current_field_index"] = 0
+            
+            # If user just sent a message, store it as the current field's answer
+            if "last_user_message" in context and context.get("current_field_index") is not None:
+                current_idx = context["current_field_index"]
+                if current_idx < len(fields):
+                    current_field = fields[current_idx]
+                    context["form_data"][current_field["id"]] = context["last_user_message"]
+                    context["current_field_index"] = current_idx + 1
+            
+            # Check if all required fields are filled
+            required_fields = [f for f in fields if f.get("required", True)]
+            all_required_filled = all(f["id"] in context["form_data"] for f in required_fields)
+            
+            if all_required_filled:
+                # All required fields are filled, proceed to next node
+                context["last_form_data"] = context["form_data"]
+                # Clear form state so we don't loop
+                del context["form_data"]
+                del context["current_field_index"]
+                return {
+                    "response": "Form received. Continuing your flow…",
+                    "next_node_id": None,
+                    "context": context,
+                    "metadata": {"form_received": True, "continue_after_response": True, "vertical_node": config.get("vertical_node")},
+                }
+            
+            # Ask for the next field
+            current_idx = context["current_field_index"]
+            # Find the next required field that's not filled yet
+            for i in range(current_idx, len(fields)):
+                field = fields[i]
+                if field.get("required", True) and field["id"] not in context["form_data"]:
+                    # Ask the user for this field
+                    context["current_field_index"] = i
+                    question = f"Please provide {field['label']}."
+                    
+                    # Prepare message payload (still show form UI as fallback)
+                    message_payload: Dict[str, Any] = {
+                        "type": template_type,
+                        "title": title,
+                        "content": items,
+                        "actions": actions,
+                        "fallback": fallback_text,
+                        "fields": fields,
+                    }
+                    
+                    return {
+                        "response": question,
+                        "next_node_id": None,
+                        "context": context,
+                        "metadata": {
+                            "rich_content": True,
+                            "awaiting_input": "text",
+                            "payload": message_payload,
+                            "template": template_type,
+                            "vertical_node": config.get("vertical_node"),
+                        },
+                    }
+            
+            # If we get here and still have optional fields, but all required are filled, proceed!
+            # But wait, we already checked all_required_filled above, so this is a fallback for any other case
+            # In case we didn't find any next required field, just proceed to next node
+            context["last_form_data"] = context["form_data"]
+            # Clear form state
+            del context["form_data"]
+            del context["current_field_index"]
             return {
                 "response": "Form received. Continuing your flow…",
-                "node_id": None,
+                "next_node_id": None,
                 "context": context,
-                "metadata": {"form_received": True, "vertical_node": config.get("vertical_node")},
+                "metadata": {"form_received": True, "continue_after_response": True, "vertical_node": config.get("vertical_node")},
             }
-
+        
+        # For non-form templates or form with all fields filled
         message_payload: Dict[str, Any] = {
             "type": template_type,
             "title": title,

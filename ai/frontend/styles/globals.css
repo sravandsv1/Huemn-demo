@@ -264,6 +264,41 @@ main {
   margin-right: 8px;
 }
 
+/* Scan-line animation for executing nodes */
+@keyframes scan-line {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(100%);
+  }
+}
+
+/* Custom node executing animations */
+@keyframes node-executing-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+    boxShadow: 0 0 20px var(--neon-blue), 0 0 40px var(--neon-blue)50, inset 0 0 30px var(--neon-blue)30;
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.02);
+    boxShadow: 0 0 30px var(--neon-blue), 0 0 60px var(--neon-blue)70, inset 0 0 40px var(--neon-blue)50;
+  }
+}
+
+@keyframes node-inner-pulse {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.05);
+  }
+}
+
 /* Animated logo styles */
 .animated-logo {
   display: inline-block;

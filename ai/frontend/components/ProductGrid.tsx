@@ -88,9 +88,10 @@ export default function ProductGrid() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
         {visibleTools.map((tool, index) => {
           const isLocked =
-            Boolean(tool.toolId) &&
-            subscribedToolNames.size > 0 &&
-            !subscribedToolNames.has(tool.toolId!);
+      Boolean(tool.toolId) &&
+      subscribedToolNames.size > 0 &&
+      !subscribedToolNames.has(tool.toolId!) &&
+      !(user?.email === "developer@huemn.local" || user?.role === "admin");
 
           return (
             <div

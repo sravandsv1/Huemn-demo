@@ -41,6 +41,7 @@ export interface DebugTraceEntry {
     has_nodes: boolean;
     available_nodes?: Array<{ id: number; name: string; type: string }>;
   };
+  interaction_id?: string;
 }
 
 interface DebugPanelProps {
@@ -48,9 +49,10 @@ interface DebugPanelProps {
   isOpen: boolean;
   onClose: () => void;
   onRefresh?: () => void;
+  sessionId?: string;
 }
 
-export default function DebugPanel({ debugTrace, isOpen, onClose, onRefresh }: DebugPanelProps) {
+export default function DebugPanel({ debugTrace, isOpen, onClose, onRefresh, sessionId }: DebugPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -140,7 +142,26 @@ export default function DebugPanel({ debugTrace, isOpen, onClose, onRefresh }: D
             </button>
           </div>
         </div>
-        <p className="text-xs text-white/60">Live execution flow and node transitions</p>
+        <p className="text-xs text-white/60 mb-3">Live execution flow and node transitions</p>
+        
+        {/* Session & Interaction IDs */}
+        <div className="space-y-2">
+          {sessionId && (
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-purple-400 font-semibold">Session:</span>
+              <span className="font-mono bg-black/30 text-purple-300 px-2 py-1 rounded">{sessionId}</span>
+            </div>
+          )}
+          {(() => {
+            const interactionIds = [...new Set(debugTrace.map(e => e.interaction_id).filter(Boolean))];
+            return interactionIds.map((id, idx) => (
+              <div key={idx} className="flex items-center gap-2 text-xs">
+                <span className="text-cyan-400 font-semibold">Interaction:</span>
+                <span className="font-mono bg-cyan-500/10 text-cyan-300 px-2 py-1 rounded">{id}</span>
+              </div>
+            ));
+          })()}
+        </div>
       </div>
 
       {/* Debug Trace List */}

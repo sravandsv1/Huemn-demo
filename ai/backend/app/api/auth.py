@@ -727,13 +727,57 @@ async def dev_login(db: Session = Depends(get_db)):
         db.add(user)
         db.commit()
         db.refresh(user)
-        sync_tool_subscriptions(db, user)
+
+    # For developer, subscribe to ALL tools
+    all_tools = [
+        "agent_builder",
+        "customer_service",
+        "knowledge_ai",
+        "status_updater",
+        "ticket_assigner",
+        "ticket_solver",
+        "analytics_dashboard",
+        "crm",
+        "voice_studio",
+        "hr_services"
+    ]
+    
+    from app.utils.subscription import TOOL_DISPLAY_NAMES, PLAN_TOKEN_LIMITS
+    
+    existing_tools = db.query(UserToolSubscription).filter(
+        UserToolSubscription.user_id == user.id
+    ).all()
+    existing_tools_map = {t.tool_name: t for t in existing_tools}
+    
+    for tool_name in all_tools:
+        if tool_name not in existing_tools_map:
+            tool_sub = UserToolSubscription(
+                user_id=user.id,
+                tool_name=tool_name,
+                tool_display_name=TOOL_DISPLAY_NAMES.get(tool_name, tool_name.replace("_", " ").title()),
+                subscription_status="active",
+                is_active=True,
+                subscribed_at=datetime.utcnow(),
+                tokens_remaining=PLAN_TOKEN_LIMITS["enterprise"],
+                tokens_total=PLAN_TOKEN_LIMITS["enterprise"]
+            )
+            db.add(tool_sub)
+        else:
+            tool_sub = existing_tools_map[tool_name]
+            tool_sub.subscription_status = "active"
+            tool_sub.is_active = True
+    
+    db.commit()
 
     login_time = datetime.utcnow()
     user.last_login = login_time
     db.commit()
 
-    tool_subscriptions = sync_tool_subscriptions(db, user)
+    tool_subscriptions = db.query(UserToolSubscription).filter(
+        UserToolSubscription.user_id == user.id,
+        UserToolSubscription.is_active == True
+    ).all()
+    
     subscribed_tools = [{
         "tool_name": sub.tool_name,
         "tool_display_name": sub.tool_display_name,

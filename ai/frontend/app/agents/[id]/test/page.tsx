@@ -13,6 +13,7 @@ interface Message {
   role: "user" | "assistant" | "system";
   content: string;
   timestamp: Date;
+  interactionId?: string;
 }
 
 export default function AgentTestPage() {
@@ -28,7 +29,13 @@ export default function AgentTestPage() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [debugTrace, setDebugTrace] = useState<DebugTraceEntry[]>([]);
   const [isDebugOpen, setIsDebugOpen] = useState(false);
+  const [currentInteractionId, setCurrentInteractionId] = useState<string>('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Generate unique interaction ID
+  const generateInteractionId = () => {
+    return `intr-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  };
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -80,6 +87,8 @@ export default function AgentTestPage() {
     setSessionId(null);
     setLoading(true);
     try {
+      const interactionId = generateInteractionId();
+      setCurrentInteractionId(interactionId);
       const response = await processAgentMessage({
         agent_id: agentId,
         message: "",
@@ -92,13 +101,17 @@ export default function AgentTestPage() {
           setSessionId(response.session_id);
         }
         if (Array.isArray(response.debug_trace) && response.debug_trace.length > 0) {
-          setDebugTrace(normalizeDebugTrace(response.debug_trace, 0));
+          setDebugTrace(normalizeDebugTrace(response.debug_trace, 0).map(entry => ({
+            ...entry,
+            interaction_id: interactionId
+          })));
         }
         if (response.response) {
           setMessages([{
             role: "assistant",
             content: response.response,
             timestamp: new Date(),
+            interactionId: interactionId,
           }]);
         }
       }
@@ -115,12 +128,16 @@ export default function AgentTestPage() {
     const userMessage = input.trim();
     setInput("");
     setLoading(true);
+
+    const interactionId = generateInteractionId();
+    setCurrentInteractionId(interactionId);
     
     // Add user message to UI
     const newUserMessage: Message = {
       role: "user",
       content: userMessage,
       timestamp: new Date(),
+      interactionId: interactionId,
     };
     setMessages((prev) => [...prev, newUserMessage]);
     
@@ -142,7 +159,10 @@ export default function AgentTestPage() {
         if (Array.isArray(response.debug_trace) && response.debug_trace.length > 0) {
           setDebugTrace((prev) => {
             const maxStep = prev.reduce((max, entry) => Math.max(max, entry.step || 0), 0);
-            const normalized = normalizeDebugTrace(response.debug_trace, maxStep);
+            const normalized = normalizeDebugTrace(response.debug_trace, maxStep).map(entry => ({
+              ...entry,
+              interaction_id: interactionId
+            }));
             return [...prev, ...normalized];
           });
         }
@@ -152,6 +172,7 @@ export default function AgentTestPage() {
           role: "assistant",
           content: response.response,
           timestamp: new Date(),
+          interactionId: interactionId,
         };
         setMessages((prev) => [...prev, assistantMessage]);
       }
@@ -388,6 +409,7 @@ export default function AgentTestPage() {
         isOpen={isDebugOpen}
         onClose={() => setIsDebugOpen(false)}
         debugTrace={debugTrace}
+        sessionId={sessionId}
       />
       </div>
     </ErrorBoundary>
