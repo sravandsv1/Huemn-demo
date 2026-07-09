@@ -36,7 +36,7 @@ export default function AnimatedImageLogo({
     >
       <div className="relative logo-container" style={{ width, height }}>
         <img
-          src="/images/logo-head.png"
+          src="/images/logo-head.svg"
           alt="HUEMN.Ai Logo"
           width={width}
           height={height}

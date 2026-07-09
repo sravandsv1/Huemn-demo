@@ -195,7 +195,7 @@ export default function SignupPage() {
           <div className="text-center mb-8 relative">
             <Link href="/" className="block -mb-12 -mt-10 group/logo">
               <img 
-                src="/images/logo-head.png" 
+                src="/images/logo-head.svg" 
                 alt="HUEMN Logo" 
                 className="w-48 h-48 object-contain mx-auto drop-shadow-xl group-hover/logo:scale-110 transition-transform duration-300"
               />

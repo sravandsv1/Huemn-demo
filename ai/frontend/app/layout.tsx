@@ -182,11 +182,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-4 cursor-pointer group" onClick={() => router.push("/")}>
             <div className="relative pl-1 w-10 h-10 flex items-center justify-center">
               <img 
-                src="/images/logo-head.png" 
-                alt="HUEMN Logo" 
-                className="hidden md:block absolute w-28 h-28 max-w-none object-contain z-10"
-                style={{ left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }}
-              />
+          src="/images/logo-head.svg" 
+          alt="HUEMN Logo" 
+          className="hidden md:block absolute w-28 h-28 max-w-none object-contain z-10"
+          style={{ left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }}
+        />
             </div>
             <h1 className="text-xl font-bold tracking-tight flex items-center ml-2">
               <span className="text-white/90 group-hover:text-white transition-colors">HUEMN</span>

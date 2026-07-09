@@ -78,7 +78,7 @@ export default function Rotating3DLogo({
       onClick={() => router.push("/")}
     >
       <img
-        src="/images/logo-head.png?v=3"
+        src="/images/logo-head.svg"
         alt="HUEMN.Ai Logo"
         className="w-full h-full object-contain"
         style={{

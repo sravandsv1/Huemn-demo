@@ -30,7 +30,6 @@ Thumbs.db
 
 # Builds
 build/
-public/
 
 # Misc
 *.sqlite3

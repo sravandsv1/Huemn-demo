@@ -8,7 +8,7 @@ import TrialStatusBanner from "./TrialStatusBanner";
 import { HOME_PLATFORM_TOOLS } from "@/config/platformCatalog";
 
 export default function ProductGrid() {
-  const { isAuthenticated, token, subscribedTools, setSubscribedTools, subscriptionStatus, trialDaysRemaining } = useAuthStore();
+  const { isAuthenticated, token, subscribedTools, setSubscribedTools, subscriptionStatus, trialDaysRemaining, user } = useAuthStore();
   const [loading, setLoading] = useState(true);
   const [isMounted, setIsMounted] = useState(false);
 

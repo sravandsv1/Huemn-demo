@@ -41,7 +41,7 @@ export default function ForgotPasswordPage() {
           <div className="text-center mb-8 relative">
             <div className="-mb-12 -mt-4">
               <img 
-                src="/images/logo-head.png" 
+                src="/images/logo-head.svg" 
                 alt="HUEMN Logo" 
                 className="w-48 h-48 object-contain mx-auto drop-shadow-xl"
               />

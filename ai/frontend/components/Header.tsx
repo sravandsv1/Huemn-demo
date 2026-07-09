@@ -15,7 +15,7 @@ export default function Header() {
         >
           <div className="relative w-10 h-10 flex items-center justify-center">
             <img 
-              src="/images/logo-head.png?v=3" 
+              src="/images/logo-head.svg" 
               alt="HUEMN Logo" 
               className="absolute w-28 h-28 max-w-none object-contain" 
               style={{ animation: 'none', transform: 'translate(-50%, -50%)', left: '50%', top: '50%' }}
