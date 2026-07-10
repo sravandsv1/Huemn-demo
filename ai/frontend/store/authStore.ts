@@ -39,6 +39,7 @@ interface AuthState {
   setAuth: (token: string, user: User, subscriptionStatus: string, trialDaysRemaining?: number, subscribedTools?: SubscribedTool[], loginTime?: string) => void;
   setIntegrations: (integrations: Array<{ id: number; type: string; name: string; is_active: boolean }>) => void;
   setSubscribedTools: (tools: SubscribedTool[]) => void;
+  setUser: (user: User) => void;
   logout: () => void;
   updateSubscriptionStatus: (status: string, trialDays?: number, plan?: CurrentPlan | null) => void;
   checkAutoLogout: () => boolean; // Returns true if should logout
@@ -68,6 +69,7 @@ export const useAuthStore = create<AuthState>()(
         }),
       setIntegrations: (integrations) => set({ integrations }),
       setSubscribedTools: (tools) => set({ subscribedTools: tools }),
+      setUser: (user) => set({ user }),
       logout: () =>
         set({
           user: null,

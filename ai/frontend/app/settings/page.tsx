@@ -1,18 +1,49 @@
+
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import APIConfigManager from "@/components/APIConfigManager";
 import PlatformToolsConfig from "@/components/PlatformToolsConfig";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { PLATFORM_TOOLS_NAV } from "@/config/platformCatalog";
-import { Settings, Key, Plug, LayoutGrid } from "lucide-react";
+import { Settings, Key, Plug, LayoutGrid, User, Shield } from "lucide-react";
+import { useAuthStore } from "@/store/authStore";
+import { updateUserRole } from "@/services/api";
 
-type SettingsTab = "api" | "tools" | "platform";
+type SettingsTab = "api" | "tools" | "platform" | "profile";
 
 export default function SettingsPage() {
   const router = useRouter();
+  const { token, user, setUser } = useAuthStore();
   const [tab, setTab] = useState<SettingsTab>("api");
+  const [selectedRole, setSelectedRole] = useState<string>(user?.role || "viewer");
+  const [updating, setUpdating] = useState(false);
+
+  useEffect(() => {
+    if (user?.role) {
+      setSelectedRole(user.role);
+    }
+  }, [user]);
+
+  const handleUpdateRole = async () => {
+    if (!token || !user) return;
+    setUpdating(true);
+    try {
+      const response = await updateUserRole(user.id, selectedRole, token);
+      if (!response.error) {
+        setUser({ ...user, role: selectedRole });
+        alert("Role updated successfully!");
+      } else {
+        alert("Failed to update role: " + response.error);
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Failed to update role");
+    } finally {
+      setUpdating(false);
+    }
+  };
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-950/40 via-[#09090b] to-black">
@@ -45,7 +76,7 @@ export default function SettingsPage() {
             <div>
               <h1 className="text-2xl font-bold text-white tracking-tight">Settings & Configuration</h1>
               <p className="text-sm text-white/50">
-                API providers, tool connectors, and platform access for the full Huemn build.
+                API providers, tool connectors, user profile, and platform access for the full Huemn build.
               </p>
             </div>
           </div>
@@ -53,6 +84,7 @@ export default function SettingsPage() {
 
         <div className="flex flex-wrap gap-2 mb-6">
           {[
+            { id: "profile" as const, label: "Profile & Role", icon: User },
             { id: "api" as const, label: "API Providers", icon: Key },
             { id: "tools" as const, label: "Tools & Connectors", icon: Plug },
             { id: "platform" as const, label: "Platform Access", icon: LayoutGrid },
@@ -72,6 +104,74 @@ export default function SettingsPage() {
             </button>
           ))}
         </div>
+
+        {tab === "profile" && (
+          <div className="space-y-4">
+            <div className="p-6 rounded-xl bg-white/5 border border-white/10">
+              <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                <Shield className="h-5 w-5" />
+                User Profile & Role
+              </h3>
+
+              <div className="grid md:grid-cols-2 gap-6">
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-white/80 mb-2">
+                      Email
+                    </label>
+                    <div className="px-4 py-3 bg-black/30 border border-white/10 rounded-xl text-white">
+                      {user?.email || "Not logged in"}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-white/80 mb-2">
+                      Current Role
+                    </label>
+                    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-medium border ${
+                      user?.role === 'admin' 
+                        ? "bg-purple-500/20 text-purple-400 border-purple-500/50" 
+                        : user?.role === 'editor'
+                        ? "bg-blue-500/20 text-blue-400 border-blue-500/50"
+                        : "bg-gray-500/20 text-gray-400 border-gray-500/50"
+                    }`}>
+                      {user?.role?.toUpperCase() || "VIEWER"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-white/80 mb-2">
+                      Change Role
+                    </label>
+                    <select
+                      value={selectedRole}
+                      onChange={(e) => setSelectedRole(e.target.value)}
+                      className="w-full px-4 py-3 bg-black/30 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-blue-500"
+                    >
+                      <option value="viewer">Viewer (read-only)</option>
+                      <option value="editor">Editor (can edit agents)</option>
+                      <option value="admin">Admin (full access)</option>
+                    </select>
+                  </div>
+
+                  <button
+                    onClick={handleUpdateRole}
+                    disabled={updating || selectedRole === user?.role}
+                    className={`w-full px-4 py-3 rounded-xl font-medium transition-all ${
+                      updating || selectedRole === user?.role
+                        ? "bg-gray-600 text-gray-400 cursor-not-allowed"
+                        : "bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:from-indigo-500 hover:to-purple-500 shadow-lg"
+                    }`}
+                  >
+                    {updating ? "Updating..." : "Update Role"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {tab === "api" && (
           <>
