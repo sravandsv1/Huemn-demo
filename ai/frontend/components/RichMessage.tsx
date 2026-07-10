@@ -25,6 +25,89 @@ export default function RichMessage({ message }: RichMessageProps) {
       );
     }
 
+  // Form template handling
+  const payload = data?.rich_content?.payload || data?.payload || data?.metadata?.payload;
+  if (payload?.template === "form" || data?.type === "form" || payload?.type === "form") {
+    const fields = payload?.fields || [];
+    const [formData, setFormData] = useState<Record<string, string>>({});
+    const [submitted, setSubmitted] = useState(false);
+
+    const handleSubmit = (e: React.FormEvent) => {
+      e.preventDefault();
+      setSubmitted(true);
+      // Send all form data as a message or trigger next step
+      sendMessage(JSON.stringify(formData));
+    };
+
+    return (
+      <div className="space-y-4">
+        <div className="whitespace-pre-wrap leading-relaxed">{text}</div>
+        <div className="p-5 rounded-2xl bg-gradient-to-br from-blue-500/15 to-purple-500/10 border border-blue-500/25 shadow-xl">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-12 h-12 rounded-xl bg-blue-500/20 flex items-center justify-center text-2xl">📋</div>
+            <div>
+              <p className="font-bold text-blue-100">{payload?.title || "Please fill out the form"}</p>
+              <p className="text-xs text-white/50">Complete all required fields</p>
+            </div>
+          </div>
+          {!submitted ? (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {fields.map((field: any, idx: number) => (
+                <div key={idx} className="space-y-2">
+                  <label className="text-sm text-white/80 flex items-center gap-1">
+                    {field.label}
+                    {field.required && <span className="text-red-400 text-xs">*</span>}
+                  </label>
+                  {field.type === "textarea" ? (
+                    <textarea
+                      required={field.required}
+                      value={formData[field.id] || ""}
+                      onChange={(e) => setFormData({ ...formData, [field.id]: e.target.value })}
+                      placeholder={field.placeholder || `Enter ${field.label}`}
+                      className="w-full px-4 py-3 bg-black/20 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400/50"
+                      rows={3}
+                    />
+                  ) : field.type === "select" ? (
+                    <select
+                      required={field.required}
+                      value={formData[field.id] || ""}
+                      onChange={(e) => setFormData({ ...formData, [field.id]: e.target.value })}
+                      className="w-full px-4 py-3 bg-black/20 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400/50"
+                    >
+                      <option value="" disabled>Select {field.label}</option>
+                      {field.options?.map((opt: any, i: number) => (
+                        <option key={i} value={opt.value || opt.label}>{opt.label}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type={field.type || "text"}
+                      required={field.required}
+                      value={formData[field.id] || ""}
+                      onChange={(e) => setFormData({ ...formData, [field.id]: e.target.value })}
+                      placeholder={field.placeholder || `Enter ${field.label}`}
+                      className="w-full px-4 py-3 bg-black/20 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400/50"
+                    />
+                  )}
+                </div>
+              ))}
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 text-white font-semibold hover:from-blue-500 hover:to-purple-500 transition-all shadow-lg"
+              >
+                Submit Form
+              </button>
+            </form>
+          ) : (
+            <div className="p-4 rounded-xl bg-green-500/10 border border-green-500/20 text-center">
+              <p className="text-green-200 font-medium">Form submitted successfully!</p>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   // Handoff from gov / HIL / agent flows
   const handoffPayload = data?.rich_content?.payload || data?.metadata;
   if (

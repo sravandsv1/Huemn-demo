@@ -26,10 +26,10 @@ const nextConfig = {
   },
   
   // Experimental options to reduce memory usage
-  experimental: {
-    workerThreads: false,
-    cpus: 1,
-  },
+  // experimental: {
+  //   workerThreads: false,
+  //   cpus: 1,
+  // },
 
   // Webpack config to minimize memory usage
   webpack: (config) => {
