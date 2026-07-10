@@ -121,7 +121,8 @@ export default function UsersPage() {
                 >
                   <option value="">All Roles</option>
                   <option value="admin">Admin</option>
-                  <option value="user">User</option>
+                  <option value="editor">Editor</option>
+                  <option value="viewer">Viewer</option>
                 </select>
               </div>
             </div>
@@ -164,7 +165,9 @@ export default function UsersPage() {
                         <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${
                           user.role === 'admin' 
                             ? "bg-purple-500/10 text-purple-400 border-purple-500/20" 
-                            : "bg-blue-500/10 text-blue-400 border-blue-500/20"
+                            : user.role === 'editor'
+                            ? "bg-blue-500/10 text-blue-400 border-blue-500/20"
+                            : "bg-gray-500/10 text-gray-400 border-gray-500/20"
                         }`}>
                           {user.role === 'admin' ? <Shield className="w-3 h-3" /> : <Users className="w-3 h-3" />}
                           {user.role.toUpperCase()}
@@ -183,21 +186,56 @@ export default function UsersPage() {
                         {user.last_login ? new Date(user.last_login).toLocaleString() : "Never"}
                       </td>
                       <td className="px-6 py-4">
-                        {user.role === 'user' ? (
-                           <button 
-                             onClick={() => handleRoleUpdate(user.id, "admin")}
-                             className="text-xs bg-purple-900/30 text-purple-400 hover:bg-purple-900/50 border border-purple-500/30 px-3 py-1.5 rounded transition-colors"
-                           >
-                             Promote to Admin
-                           </button>
-                        ) : (
-                           <button 
-                             onClick={() => handleRoleUpdate(user.id, "user")}
-                             className="text-xs bg-gray-800 text-gray-400 hover:bg-gray-700 border border-gray-700 px-3 py-1.5 rounded transition-colors"
-                           >
-                             Demote to User
-                           </button>
-                        )}
+                        <div className="flex gap-2">
+                          {user.role === 'viewer' && (
+                            <>
+                              <button 
+                                onClick={() => handleRoleUpdate(user.id, "editor")}
+                                className="text-xs bg-blue-900/30 text-blue-400 hover:bg-blue-900/50 border border-blue-500/30 px-3 py-1.5 rounded transition-colors"
+                              >
+                                Promote to Editor
+                              </button>
+                              <button 
+                                onClick={() => handleRoleUpdate(user.id, "admin")}
+                                className="text-xs bg-purple-900/30 text-purple-400 hover:bg-purple-900/50 border border-purple-500/30 px-3 py-1.5 rounded transition-colors"
+                              >
+                                Promote to Admin
+                              </button>
+                            </>
+                          )}
+                          {user.role === 'editor' && (
+                            <>
+                              <button 
+                                onClick={() => handleRoleUpdate(user.id, "viewer")}
+                                className="text-xs bg-gray-800 text-gray-400 hover:bg-gray-700 border border-gray-700 px-3 py-1.5 rounded transition-colors"
+                              >
+                                Demote to Viewer
+                              </button>
+                              <button 
+                                onClick={() => handleRoleUpdate(user.id, "admin")}
+                                className="text-xs bg-purple-900/30 text-purple-400 hover:bg-purple-900/50 border border-purple-500/30 px-3 py-1.5 rounded transition-colors"
+                              >
+                                Promote to Admin
+                              </button>
+                            </>
+                          )}
+                          {user.role === 'admin' && (
+                            <>
+                              <button 
+                                onClick={() => handleRoleUpdate(user.id, "editor")}
+                                className="text-xs bg-blue-900/30 text-blue-400 hover:bg-blue-900/50 border border-blue-500/30 px-3 py-1.5 rounded transition-colors"
+                              >
+                                Demote to Editor
+                              </button>
+                              <button 
+                                onClick={() => handleRoleUpdate(user.id, "viewer")}
+                                className="text-xs bg-gray-800 text-gray-400 hover:bg-gray-700 border border-gray-700 px-3 py-1.5 rounded transition-colors"
+                              >
+                                Demote to Viewer
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))

@@ -25,7 +25,7 @@ interface Agent {
 export default function AgentsPage() {
   const router = useRouter();
   const { isAuthenticated, token, subscriptionStatus, user } = useAuthStore();
-  const isDeveloper = user?.role === "admin" || process.env.NODE_ENV === "development";
+  const isDeveloper = (user?.role === "admin" || user?.role === "editor") || process.env.NODE_ENV === "development";
   const [agents, setAgents] = useState<Agent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
